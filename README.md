@@ -20,7 +20,7 @@ Twelve focused skills for **Claude Code and Codex**. Small changes take a short 
 | [`yb-merge-pr`](codex/skills/yb-merge-pr/SKILL.md) | Authorized PR merges with review, CI and exact-head checks |
 | [`yb-release-operator`](codex/skills/yb-release-operator/SKILL.md) | Authorized releases, incidents, recovery and maintenance |
 
-Links open the Codex edition. The [Claude Code edition](claude-code/skills) has the same task instructions with native reviewer-fork metadata. Claude code/security reviews use Explore; frontend review uses a foreground general-purpose fork so available browser tools can be used under normal permissions. No skill pins a model or effort or grants extra permissions; host subagent routing still applies.
+Links open the Codex edition. The [Claude Code edition](claude-code/skills) has the same task instructions with native reviewer-fork metadata. The [OpenBot edition](openbot/README.md) has them as spec-only folders that an OpenBot agent adds from a GitHub link. Claude code/security reviews use Explore; frontend review uses a foreground general-purpose fork so available browser tools can be used under normal permissions. No skill pins a model or effort or grants extra permissions; host subagent routing still applies.
 
 ## Install and update
 

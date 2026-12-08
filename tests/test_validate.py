@@ -20,7 +20,7 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="yb-validation-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        for platform in ("codex", "claude-code"):
+        for platform in validator.FOOTERS:
             shutil.copytree(REPOSITORY / platform / "skills", self.root / platform / "skills", symlinks=True)
         (self.root / "README.md").write_text(
             "# Test repository\n\n[Skill](codex/skills/yb-frontend-reviewer/SKILL.md)\n",
@@ -38,7 +38,7 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.assertEqual(validator.validate(self.root), [])
 
     def test_missing_reference_is_reported_even_when_both_platforms_match(self):
-        for platform in ("codex", "claude-code"):
+        for platform in validator.FOOTERS:
             (self.skill(platform) / "references/interaction-probes.md").unlink()
         self.assert_error("missing local link target 'references/interaction-probes.md'")
 
@@ -60,6 +60,19 @@ class ValidateRepositoryTests(unittest.TestCase):
         path = self.skill() / "SKILL.md"
         path.write_text(path.read_text(encoding="utf-8").replace("---\n", "---\ncontext: fork\n", 1), encoding="utf-8")
         self.assert_error("allowed codex fields")
+
+    def test_openbot_edition_matches_codex_and_keeps_spec_frontmatter(self):
+        path = self.skill("openbot") / "SKILL.md"
+        original = path.read_text(encoding="utf-8")
+        changed = original.replace("\n## OpenBot integration", "\nChanged instruction.\n\n## OpenBot integration", 1)
+        self.assertNotEqual(changed, original, "mutation target missing; update this test")
+        path.write_text(changed, encoding="utf-8")
+        self.assert_error("openbot/skills/yb-frontend-reviewer/SKILL.md: shared core differs from Codex")
+        # OpenBot requires only name/description; Claude fork fields and Codex UI metadata stay out.
+        path.write_text(original.replace("---\n", "---\ncontext: fork\n", 1), encoding="utf-8")
+        self.assert_error("allowed openbot fields")
+        (self.skill("openbot") / "agents").mkdir()
+        self.assert_error("unexpected skill directory")
 
     def test_claude_reviewers_must_run_in_foreground_read_only_agent(self):
         path = self.skill("claude-code", "yb-code-reviewer") / "SKILL.md"
