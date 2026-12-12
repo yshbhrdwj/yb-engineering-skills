@@ -37,7 +37,7 @@ A palette is only good if every screen, state, and theme can be built from it wi
 
 ## Contrast requirements
 
-- Text: 4.5:1, or 3:1 for large text (WCAG 1.4.3, Required where WCAG applies). Non-text UI boundaries, focus indicators, and state indicators: 3:1 against adjacent colors (1.4.11).
+- Text: 4.5:1, or 3:1 for large text, sized per [Common thresholds](../SKILL.md#common-thresholds) (WCAG 1.4.3, Required where WCAG applies). Non-text UI boundaries, focus indicators, and state indicators: 3:1 against adjacent colors (1.4.11).
 - Check text over images, gradients, and glass at the worst point, not the average. Add scrims or solid backing where content varies.
 - Measure contrast from token values, then confirm on a render for translucent and layered surfaces; computed values for blended colors are estimates.
 

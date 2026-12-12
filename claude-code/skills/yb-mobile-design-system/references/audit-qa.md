@@ -33,7 +33,7 @@ Run before reading files one by one, over the whole scope, excluding token and t
 | Fixed size | `(height\|maxHeight\|width):\s*[0-9]` | Does text inside clip at the largest size? |
 | Scaling caps | `allowFontScaling=\{false\}\|maxFontSizeMultiplier` | Allowed only by an accepted exception on non-reflowable text |
 | Truncation | `numberOfLines=` | Is the truncated content essential? |
-| Theme pinning | `color\.light\|useColorScheme\|Appearance` | Does every screen follow the system theme? |
+| Theme pinning | `color\.light\|useColorScheme\|Appearance` | Does every screen follow the system theme? (Guideline; [Common thresholds](../SKILL.md#common-thresholds)) |
 | Controls | `<(Pressable\|Touchable[A-Za-z]*)\|onPress=` | Role, accessible name, pressed state, target or `hitSlop` |
 | Stateful roles | `accessibilityRole="(checkbox\|switch\|radio\|tab\|togglebutton)"\|role="(checkbox\|switch\|radio\|tab)"` | `accessibilityState` reflects checked, selected, or disabled |
 | Selection | `selected\|isActive\|focused` | Shown by more than color |
@@ -51,20 +51,13 @@ Example: `grep -rnE --include='*.tsx' --include='*.ts' -e 'allowFontScaling=\{fa
 
 ## Contrast computation
 
-Compute; never estimate. Pass `foreground:background` hex pairs; composite any alpha over its background first.
+Compute; never estimate. Run the script in this skill's folder and paste its output:
 
 ```sh
-python3 -c "import sys
-def L(h):
- h=h.lstrip('#'); h=''.join(c*2 for c in h) if len(h)==3 else h
- c=[int(h[i:i+2],16)/255 for i in (0,2,4)]
- c=[x/12.92 if x<=0.04045 else ((x+0.055)/1.055)**2.4 for x in c]
- return .2126*c[0]+.7152*c[1]+.0722*c[2]
-for p in sys.argv[1:]:
- a,b=p.split(':'); x,y=sorted((L(a),L(b)),reverse=True); print(p, round((x+.05)/(y+.05),2))" 5B6763:FFFFFF A3AFAA:1A2320
+python3 <skill-folder>/scripts/contrast.py 5B6763:FFFFFF A3AFAA:1A2320:large
 ```
 
-Thresholds: 4.5:1 for text; 3:1 for large text (about 18 pt regular or 14 pt bold), icons, focus indicators, and component boundaries. Check both themes and every state that changes color.
+Each pair is `foreground:background[:text|large|nontext]`, `text` by default, in 3, 4, 6, or 8 digit hex or `rgb()`/`rgba()`. A translucent foreground is composited over the pair's background; a translucent background also needs `--bg`, the color behind it. Exit code 1 means a pair fails its kind. Thresholds and the large-text size: [Common thresholds](../SKILL.md#common-thresholds). Check every theme the app ships and every state that changes color.
 
 ## Rendered inspection
 
@@ -75,9 +68,11 @@ Use the host's simulator, emulator, or device tools when available; otherwise th
 | Screenshot | `xcrun simctl io booted screenshot out.png` | `adb exec-out screencap -p > out.png` |
 | Dark theme | `xcrun simctl ui booted appearance dark` | `adb shell cmd uimode night yes` |
 | Largest text | `xcrun simctl ui booted content_size accessibility-extra-extra-extra-large` | `adb shell settings put system font_scale 2.0` |
-| Remove animations | Reduce Motion in Settings > Accessibility | `adb shell settings put global animator_duration_scale 0` |
+| Remove animations | Reduce Motion in Settings > Accessibility | `adb shell settings put global <key> 0`, for all three keys below |
 | Other widths | Boot a smaller and a larger device | `adb shell wm size` and `adb shell wm density` |
 | Accessibility tree | Accessibility Inspector | `adb shell uiautomator dump` |
+
+Android animation keys: `animator_duration_scale`, `transition_animation_scale`, `window_animation_scale`. Set all three; React Native's `isReduceMotionEnabled` reads `transition_animation_scale`. Read each with `adb shell settings get global <key>` first and put that value back (normally `1`).
 
 Restore changed settings afterward. Converting screenshot pixels: iOS points = pixels ÷ device scale (2 or 3); Android dp = pixels ÷ (density ÷ 160). Compare before and after at identical scale and state. An accessibility tree confirms names and roles, not the spoken experience; a screenshot proves one state.
 
