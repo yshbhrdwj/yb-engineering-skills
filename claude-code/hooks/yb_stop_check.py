@@ -214,6 +214,8 @@ def stop(payload):
             output_file.seek(max(0, output_file.tell() - 12000))
             output = output_file.read().decode(errors="replace")
     except OSError as exc:
+        if cache:
+            write_cache(cache, {"failed": True})
         raise CheckError("cannot execute opted-in .claude/yb-check.sh") from exc
     if code:
         print(output, file=sys.stderr)

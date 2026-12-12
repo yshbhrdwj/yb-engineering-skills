@@ -16,8 +16,14 @@ TIMEOUT = 15
 SHA = re.compile(r"[0-9a-fA-F]{40}")
 REPOSITORY = re.compile(r"(?:(?P<host>[a-zA-Z0-9.-]+)/)?(?P<owner>[A-Za-z0-9_.-]+)/(?P<name>[A-Za-z0-9_.-]+)")
 TEAM = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_-]+")
-PULL_MERGE_PATH = re.compile(r"(?:^|/)pulls/[^/]+/merge(?![\w-])")
-MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge")
+# REST endpoints and GraphQL mutations that put code on a branch without `gh pr merge`.
+API_MERGE_PATH = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|repos/(?:[^/]+/){1,2}merges)(?![\w-])")
+MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch")
+API_MERGE_MESSAGE = "direct API merges are not guarded; use gh pr merge"
+# A redirection, possibly glued to a preceding control operator, at the end of an operator token.
+REDIRECTION = re.compile(r"(?:&>>|&>|<<<|<<-|<<|<>|>\||>>|>&|<&|<|>)$")
+# Words that can precede a command in loops, conditionals and groups.
+SHELL_KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "coproc"}
 API_VALUE_FLAGS = {"--method", "--header", "--raw-field", "--field", "--jq", "--template",
                    "--preview", "--hostname", "--input", "--cache"}
 QUERY = """query($owner:String!,$name:String!,$number:Int!) {
@@ -54,14 +60,15 @@ def reject_api_merge(args):
             endpoint = token
             break
     graphql = endpoint.rstrip("/").endswith("graphql")
-    if PULL_MERGE_PATH.search(endpoint) or (graphql and any(MERGE_MUTATION.search(x) for x in args)):
-        raise Block("direct API merges are not guarded; use gh pr merge")
+    if API_MERGE_PATH.search(endpoint) or (graphql and any(MERGE_MUTATION.search(x) for x in args)):
+        raise Block(API_MERGE_MESSAGE)
 
 
 def gh_merge(tokens):
     """Find merge only in command position, including common wrappers."""
     remaining = list(tokens)
-    while remaining and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0]):
+    while remaining and (remaining[0] in SHELL_KEYWORDS
+                         or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0])):
         remaining.pop(0)
     if not remaining:
         return False
@@ -147,15 +154,30 @@ def gh_merge(tokens):
 
 
 def contains_merge(tokens):
-    segment = []
+    segment, target = [], False
     for token in tokens + [";"]:
         if token and all(c in ";&|()<>\n" for c in token):
-            if gh_merge(segment):
-                return True
-            segment = []
+            redirection = REDIRECTION.search(token)
+            if token[:redirection.start()] if redirection else token:
+                if gh_merge(segment):
+                    return True
+                segment = []
+            elif segment and segment[-1].isdigit():
+                segment.pop()  # The file descriptor of this redirection.
+            target = bool(redirection)
+        elif target:
+            target = False  # A redirection target is not part of the command.
         else:
             segment.append(token)
     return False
+
+
+def check_unreadable(command):
+    """Fail closed on an API merge in text the tokenizer cannot read."""
+    if re.search(r"\bgh\b.*\bapi\b", command, re.DOTALL) and (
+            re.search(r"pulls/[^/\s]+/merge(?![\w-])|repos/[^\s]+/merges(?![\w-])", command)
+            or MERGE_MUTATION.search(command)):
+        raise Block(API_MERGE_MESSAGE)
 
 
 def strip_shell_comments(command):
@@ -164,8 +186,9 @@ def strip_shell_comments(command):
     while index < len(command):
         char = command[index]
         if char == "\\" and quote != "'" and index + 1 < len(command):
-            output.append(command[index:index + 2])
+            # The shell removes a backslash-newline pair and joins the two lines.
             if command[index + 1] != "\n":
+                output.append(command[index:index + 2])
                 word_start = False  # Escaped whitespace belongs to the current word.
             index += 2
             continue
@@ -260,6 +283,7 @@ def substitution_contains_merge(command):
                 if contains_merge(command_tokens(inner)) or substitution_contains_merge(inner):
                     return True
             except ValueError:
+                check_unreadable(inner)
                 if re.search(r"\bgh\b.*\bpr\s+merge\b", inner):
                     return True
             index = end + 1
@@ -277,6 +301,7 @@ def substitution_contains_merge(command):
                 if contains_merge(command_tokens(inner)) or substitution_contains_merge(inner):
                     return True
             except ValueError:
+                check_unreadable(inner)
                 if re.search(r"\bgh\b.*\bpr\s+merge\b", inner):
                     return True
             index = end
@@ -292,6 +317,7 @@ def parse_command(command, environment):
     try:
         tokens = command_tokens(command.strip())
     except ValueError:
+        check_unreadable(command)
         if re.search(r"\bgh\b.*\bpr\s+merge\b", command):
             raise Block("cannot parse the merge command; use one direct gh pr merge command")
         return None

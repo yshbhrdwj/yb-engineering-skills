@@ -465,6 +465,42 @@ print(json.dumps(out))
                 self.run_hook(command)
         self.assertEqual(self.calls(), [])
 
+    def test_line_continuations_cannot_hide_a_merge(self):
+        for command in ("gh api \\\n  --method PUT \\\n  /repos/o/r/pulls/1/merge \\\n  -f merge_method=squash",
+                        "gh api -X PUT \\\n  repos/o/r/pulls/1/merge",
+                        "gh api graphql \\\n  -f query='mutation { mergePullRequest(input:{}){clientMutationId} }'",
+                        "gh api -X PUT repos/o/r/pu\\\nlls/1/merge",
+                        "gh pr \\\n merge 7 --admin"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+        self.run_hook(f"gh pr merge 7 \\\n  --squash \\\n  --match-head-commit {HEAD}")
+
+    def test_loops_conditionals_groups_and_redirections_cannot_hide_a_merge(self):
+        api = "gh api -X PUT repos/o/r/pulls/1/merge"
+        for command in ("for p in 7; do gh pr merge $p --admin; done", f"if true; then {api}; fi",
+                        "while true; do gh pr merge 7; break; done", "if gh pr merge 7; then echo; fi",
+                        f"{{ {api}; }}", f"! {api}", f">out {api}", f"2>&1 {api}", f"x() {{ {api}; }}; x",
+                        "gh api -X PUT >out repos/o/r/pulls/1/merge", ">out gh pr merge 7 --admin",
+                        f"echo x |>out {api}", "! gh pr merge 7 --admin"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+        for command in ("for f in a b; do echo gh pr merge; done", "echo '>' gh pr merge",
+                        "gh api repos/o/r/pulls/1 > merge.json", "if true; then echo ok; fi"):
+            with self.subTest(command=command):
+                self.run_hook(command)
+
+    def test_unreadable_commands_and_other_server_side_merges_are_blocked(self):
+        for command in ("cat <<EOF >/dev/null\nit's done\nEOF\ngh api -X PUT repos/o/r/pulls/1/merge",
+                        "gh api -X POST repos/o/r/merges -f base=main -f head=topic",
+                        "gh api repos/{owner}/{repo}/merges -f base=main -f head=topic",
+                        "gh api graphql -f query='mutation { mergeBranch(input:{}){clientMutationId} }'",
+                        "gh api graphql -f query='mutation { enqueuePullRequest(input:{}){clientMutationId} }'"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+
     def team_config(self, teams=("acme/release",), reviewers=None):
         config = {"trusted_teams": list(teams)}
         if reviewers is not None:
@@ -602,6 +638,12 @@ class StopHookTests(unittest.TestCase):
         self.write_check("sleep 20\nexit 0")
         (self.repo / ".claude/yb-hooks.json").write_text('{"check_timeout_seconds":1}')
         self.assertIn("your final message must state", self.run_hook(code=2).stderr)
+        self.assertIn("systemMessage", self.run_hook(stop_hook_active=True).stdout)
+
+    @unittest.skipIf(os.name == "nt", "shebang execution is POSIX only")
+    def test_retry_after_a_check_that_could_not_start_warns_the_user(self):
+        self.check.write_text("#!/no/such/shell\n")
+        self.assertIn("cannot execute", self.run_hook(code=2).stderr)
         self.assertIn("systemMessage", self.run_hook(stop_hook_active=True).stdout)
 
     def test_retry_without_a_failed_check_is_silent(self):
