@@ -41,13 +41,13 @@ Every review or audit does all three steps, scaled to the mode:
    - **Location**: screen, component, state, platform.
    - **Observation** with evidence: source, rendered, measured, tested, or assumed. Say "appears" for unmeasured visual judgments.
    - **Why it matters** to users or system consistency.
-   - **Strength**. Split a finding whose parts differ: a missing accessible name fails WCAG 4.1.2; a 30 pt target misses platform guidance but passes 2.5.8.
+   - **Severity** and **Strength**. Split a finding whose parts differ: a missing accessible name fails WCAG 4.1.2; a 30 pt target misses platform guidance but passes 2.5.8.
    - **Root-cause fix**: token, component, or pattern, with any tradeoff.
    - **Retest**: the state and setting that confirm it.
 
-Weak: "Cards have inconsistent spacing." Strong: "`ActivityCard` pads 12 and `GoalCard` 16 for the same hierarchy, breaking the alignment rhythm. Move both to `inset.card`; retest at the largest text size." *(source; Heuristic)* Merge findings with a shared cause; no defects is a valid result.
+Weak: "Cards have inconsistent spacing." Strong: "`ActivityCard` pads 12 and `GoalCard` 16 for the same hierarchy, breaking the alignment rhythm. Move both to `inset.card`; retest at the largest text size." *(source; Low severity; Heuristic)* Merge findings with a shared cause; no defects is a valid result.
 
-Strength labels: **Required** (a named criterion actually fails, such as WCAG 1.4.3 at 2.8:1), **Guideline** (platform guidance such as 44 pt targets), **Heuristic**, and **Taste** (never a defect). Severity is a separate axis: High for a core task failing, Medium for bounded material harm, Low for limited harm; Critical only for broad loss or outage. Use project priorities where they exist.
+Severity: High for a core task failing, Medium for bounded material harm, Low for limited harm; Critical only for broad loss or outage. Use project priorities where they exist. Strength labels: **Required** (a named criterion actually fails, such as WCAG 1.4.3 at 2.8:1), **Guideline** (platform guidance such as 44 pt targets), **Heuristic**, and **Taste** (never a defect).
 
 ## Common thresholds
 
