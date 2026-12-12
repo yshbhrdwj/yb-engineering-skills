@@ -24,6 +24,21 @@ API_MERGE_MESSAGE = "direct API merges are not guarded; use gh pr merge"
 REDIRECTION = re.compile(r"(?:&>>|&>|<<<|<<-|<<|<>|>\||>>|>&|<&|<|>)$")
 # Words that can precede a command in loops, conditionals and groups.
 SHELL_KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "coproc"}
+# Commands that run the command named after their own options, with the options that take a value.
+RUNNERS = {
+    "builtin": (), "nohup": (), "setsid": (),
+    "env": ("-u", "-C", "-P", "--unset", "--chdir"),
+    "exec": ("-a",),
+    "nice": ("-n", "--adjustment"),
+    "stdbuf": ("-i", "-o", "-e", "--input", "--output", "--error"),
+    "sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-r", "-t", "-U", "--user", "--group",
+             "--host", "--prompt", "--chdir", "--chroot", "--role", "--type", "--other-user"),
+    "time": ("-f", "-o", "--format", "--output"),
+    "timeout": ("-s", "-k", "--signal", "--kill-after"),
+    "xargs": ("-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-s", "-S", "--arg-file", "--delimiter",
+              "--max-args", "--max-procs", "--max-chars", "--process-slot-var"),
+}
+FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
 API_VALUE_FLAGS = {"--method", "--header", "--raw-field", "--field", "--jq", "--template",
                    "--preview", "--hostname", "--input", "--cache"}
 QUERY = """query($owner:String!,$name:String!,$number:Int!) {
@@ -64,12 +79,26 @@ def reject_api_merge(args):
         raise Block(API_MERGE_MESSAGE)
 
 
+def takes_next(option, value_flags):
+    """Whether this option's value is the following word; short options may be clustered."""
+    if option.startswith("--"):
+        return option in value_flags
+    for position, letter in enumerate(option[1:], 1):
+        if "-" + letter in value_flags:
+            return position == len(option) - 1
+    return False
+
+
 def gh_merge(tokens):
     """Find merge only in command position, including common wrappers."""
     remaining = list(tokens)
-    while remaining and (remaining[0] in SHELL_KEYWORDS
-                         or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0])):
-        remaining.pop(0)
+    while remaining:
+        if remaining[0] == "function" or (remaining[0] == "coproc" and remaining[2:3] == ["{"]):
+            del remaining[:2]  # The name; the body follows.
+        elif remaining[0] in SHELL_KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0]):
+            remaining.pop(0)
+        else:
+            break
     if not remaining:
         return False
     executable = Path(remaining[0]).name
@@ -95,35 +124,33 @@ def gh_merge(tokens):
                 continue
             break
         return gh_merge(remaining[index:])
-    if executable in {"exec", "sudo", "env", "nohup", "time"}:
+    if executable in RUNNERS:
         index = 1
-        value_flags = {
-            "env": {"-u", "--unset", "-C", "--chdir"}, "exec": {"-a"},
-            "sudo": {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C"},
-            "time": {"-f", "--format", "-o", "--output"},
-        }.get(executable, set())
         while index < len(remaining):
             token = remaining[index]
             if executable == "env":
-                split_value, following = None, index + 1
-                if token in {"-S", "--split-string"} and index + 1 < len(remaining):
-                    split_value, following = remaining[index + 1], index + 2
-                elif token.startswith("--split-string="):
-                    split_value = token.split("=", 1)[1]
-                elif token.startswith("-S") and len(token) > 2:
-                    split_value = token[2:]
-                if split_value is not None:
-                    split_tokens = command_tokens(strip_shell_comments(split_value))
+                split = re.fullmatch(r"(?:-[iv0]*S|--split-string(?:=|$))(.*)", token, re.DOTALL)
+                if split:
+                    value, following = split[1], index + 1
+                    if not value and following < len(remaining):
+                        value, following = remaining[following], following + 1
+                    split_tokens = command_tokens(strip_shell_comments(value))
                     # env reparses split tokens as its own options/assignments
                     # before choosing the executable; trailing argv is retained.
                     return gh_merge(["env", *split_tokens, *remaining[following:]])
-            if token in value_flags:
-                index += 2
-            elif token.startswith("-") or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", token):
+            if token.startswith("-"):
+                index += 2 if takes_next(token, RUNNERS[executable]) else 1
+            elif re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", token):
                 index += 1
             else:
-                return gh_merge(remaining[index:])
-        return False
+                break
+        if executable == "timeout":
+            index += 1  # The duration.
+        return gh_merge(remaining[index:])
+    # An escaped ";" looks like a separator here, so a later find action can start a segment.
+    if executable == "find" or remaining[0].startswith("-"):
+        return any(gh_merge(remaining[index + 1:]) for index, token in enumerate(remaining)
+                   if token in FIND_ACTIONS and not "".join(remaining[index + 1:index + 2]).startswith("-"))
     if executable == "eval":
         return contains_merge(command_tokens(strip_shell_comments(" ".join(remaining[1:]))))
     if executable != "gh":

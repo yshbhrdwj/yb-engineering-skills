@@ -491,6 +491,29 @@ print(json.dumps(out))
             with self.subTest(command=command):
                 self.run_hook(command)
 
+    def test_command_runners_cannot_hide_a_merge(self):
+        merge = "gh pr merge 7 --admin"
+        api = "gh api -X PUT repos/o/r/pulls/1/merge"
+        runners = ("timeout 60 {}", "timeout -k 5 --signal KILL 60 {}", "timeout -vs KILL 60 {}",
+                   "nice {}", "nice -n 5 {}", "nice --adjustment 5 {}", "stdbuf -oL {}", "stdbuf -o L -e0 {}",
+                   "setsid {}", "setsid -w {}", "builtin command {}", "echo 7 | xargs {}",
+                   "echo 7 | xargs -0n 1 {}", "echo 7 | xargs --max-args 1 {}", "echo 7 | xargs -I{{}} {}",
+                   "find . -maxdepth 0 -exec {} \\;", "find . -maxdepth 0 -execdir {} {{}} +",
+                   "find . -exec true \\; -exec {} \\;", "function f {{ {}; }}; f", "coproc gate {{ {}; }}",
+                   "/usr/bin/timeout 60 nice {}", "env -iS '{}'", "sudo -D /tmp {}")
+        for runner in runners:
+            with self.subTest(runner=runner):
+                self.run_hook(runner.format(merge), code=2)
+                result = self.run_hook(runner.format(api), code=2)
+                self.assertIn("direct API merges are not guarded; use gh pr merge", result.stderr)
+        self.assertEqual(self.calls(), [])
+        for command in ("timeout 60 echo gh pr merge", "nice -n 5 echo gh pr merge",
+                        "echo 7 | xargs echo gh pr merge", "find . -name gh", "find . -exec echo gh pr merge \\;",
+                        "timeout 60 gh pr view 7", "function f { echo gh pr merge; }; f"):
+            with self.subTest(command=command):
+                self.run_hook(command)
+        self.assertEqual(self.calls(), [])
+
     def test_unreadable_commands_and_other_server_side_merges_are_blocked(self):
         for command in ("cat <<EOF >/dev/null\nit's done\nEOF\ngh api -X PUT repos/o/r/pulls/1/merge",
                         "gh api -X POST repos/o/r/merges -f base=main -f head=topic",
