@@ -6,7 +6,7 @@ Write specifications in two labelled groups: **Requirement** (a success criterio
 
 ## Semantics before ARIA
 
-Use native elements first: `button`, `a href`, `input` with `label`, `select`, `details`/`summary`, `dialog`, `table`. They bring keyboard behavior, names, and states for free. ARIA changes what assistive technology is told, not how the element behaves, so a role promises behavior the implementation must then provide; the APG's own rule is that no ARIA is better than bad ARIA. Specify landmarks (`header`, `nav`, `main`, `footer`, labelled when repeated). Requirement: headings and their levels convey structure (1.3.1). Recommendation: one `h1` per page.
+Use native elements first (`button`, `a href`, `input` with `label`, `select`, `details`, `dialog`, `table`). An ARIA role changes what assistive technology is told, not how the element behaves, so it promises behavior the implementation must provide. Specify landmarks (`header`, `nav`, `main`, `footer`, labelled when repeated). Requirement: headings and their levels convey structure (1.3.1). Recommendation: one `h1` per page.
 
 ## Focus order and visibility
 
@@ -44,19 +44,19 @@ Use native elements first: `button`, `a href`, `input` with `label`, `select`, `
 ## Tables and modals
 
 - Tables: header cells with `scope`, caption, no layout tables; complex headers need `headers`/`id`. Sortable headers are buttons with `aria-sort` on the header cell.
-- Modals: follow the APG dialog (modal) pattern: `role="dialog"` with `aria-modal="true"` (native `<dialog>` with `showModal()` provides this), labelled by its title, focus moved in, Tab contained, Escape closes, focus returned to the trigger.
+- Modals: follow the [overlay contract](components.md#overlays).
 
 ## Motion and timing
 
-- Requirement: pause, stop, or hide moving or auto-updating content that starts automatically and lasts over five seconds (2.2.2); no more than three flashes per second (2.3.1); adjustable time limits (2.2.1). Recommendation: honor `prefers-reduced-motion` for all non-essential motion (2.3.3 is AAA).
+- Requirement: pause, stop, or hide moving or auto-updating content that starts automatically and lasts over five seconds (2.2.2); no more than three flashes per second (2.3.1); adjustable time limits (2.2.1). Recommendation: honor `prefers-reduced-motion` for all non-essential motion (2.3.3 is AAA); behavior in [interaction-motion](interaction-motion.md#reduced-motion).
 
 ## Localization and RTL
 
-Specify `lang` on the page and on passages in other languages (3.1.1, 3.1.2), `dir="rtl"` support with logical CSS properties, mirrored directional icons, and room for text expansion. Dates, numbers, and currencies follow locale.
+Specify `lang` on the page and on passages in other languages (3.1.1, 3.1.2). Dates, numbers, and currencies follow locale; layout rules are in [typography](typography.md#international-text-and-rtl).
 
 ## Cognitive load
 
-Recommendations that matter as much as many criteria: plain language, one primary action per view, consistent navigation and naming (3.2.3 and 3.2.4 are requirements), visible progress in multi-step tasks, forgiving inputs (accept spaces in card numbers), undo instead of confirmation for reversible actions, and no time pressure without need.
+Plain language, one primary action per view, consistent navigation and naming (3.2.3 and 3.2.4 are requirements), visible progress, forgiving inputs, undo instead of confirmation for reversible actions, and no needless time pressure.
 
 ## Handoff and verification
 

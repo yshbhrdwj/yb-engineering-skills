@@ -1,6 +1,6 @@
 # Interaction and motion
 
-Motion explains change: where something came from, where it went, what caused it. When it does not explain, it decorates, and decoration that delays the task is a defect. Choose libraries only with the stack in view (see frameworks-feasibility); most interface motion needs only CSS transitions.
+Motion explains change; decoration that delays the task is a defect. Choose libraries only with the stack in view (see frameworks-feasibility); most interface motion needs only CSS transitions.
 
 ## Input parity
 
@@ -28,11 +28,11 @@ Assign duration by distance and importance: small state changes 100–150ms, com
 
 ## Reduced motion
 
-Under `prefers-reduced-motion: reduce`, replace movement with instant change or a short opacity fade; stop autoplaying, parallax, looping, and flashing effects; keep essential feedback (a progress indicator can still progress). Any animation that starts automatically and lasts more than five seconds needs a pause control regardless of preference (WCAG 2.2.2). Nothing may flash more than three times per second (WCAG 2.3.1).
+Under `prefers-reduced-motion: reduce`, replace movement with instant change or a short opacity fade; stop autoplaying, parallax, looping, and flashing effects; keep essential feedback (a progress indicator can still progress). Pause and flash limits apply regardless of preference ([accessibility](accessibility-design.md#motion-and-timing)).
 
 ## Interruption
 
-Animations must be interruptible: a second click on a toggle reverses from its current position, a closing panel can be reopened mid-close, and input is never blocked while motion completes. Streaming data updates must not move targets under the pointer.
+Animations must be interruptible: a second click on a toggle reverses from its current position, a closing panel can be reopened mid-close, and input is never blocked while motion completes.
 
 ## When motion helps and when it hurts
 

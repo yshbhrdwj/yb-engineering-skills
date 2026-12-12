@@ -21,7 +21,7 @@ Use for new direction, design systems, redesign, and component design. Building 
 | --- | --- | --- | --- |
 | 1 Micro | A spacing or alignment fix that needs a token or shared-component change | Affected code, tokens, the shared component | Plan, audit, repeat screenshots |
 | 2 Component | Reusable component | Its contract; a type or color section if needed | Load playbooks or redesign workflow |
-| 3 Page/flow | Landing page, dashboard, checkout | Design authority, website-vs-webapp, one playbook | Regenerate existing tokens |
+| 3 Page/flow | Landing page, dashboard, checkout | Design authority, website-vs-webapp, a matching playbook | Regenerate existing tokens |
 | 4 System | Greenfield or full redesign | Foundations once, audit-redesign, then audit-driven files | Reload foundations per page |
 
 This table is the only loading authority. Reference caps: Mode 1 none unless a token must change; Mode 2 at most 2 sections; Mode 3 at most 3 sections. Loading more needs a stated reason. To read one section, `grep -n '^## '` the file, then Read it with offset and limit.
