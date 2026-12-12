@@ -26,10 +26,17 @@ RESERVED = {"[[", "]]", "{", "if", "then", "elif", "else", "while", "until", "do
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 # Wrapper name -> options that consume the next word.
 WRAPPERS = {
-    "builtin": (), "command": (), "exec": ("-a",), "nohup": (), "time": (), "setsid": (),
-    "stdbuf": ("-i", "-o", "-e"), "nice": ("-n",), "env": ("-u", "-C", "--unset", "--chdir"),
-    "sudo": ("-u", "-g", "-h", "-p", "-C", "-T", "-r", "-t"), "timeout": ("-s", "-k", "--signal", "--kill-after"),
-    "xargs": ("-I", "-J", "-R", "-S", "-n", "-P", "-L", "-s", "-E", "-d", "-a"),
+    "builtin": (), "command": (), "nohup": (), "setsid": (),
+    "env": ("-u", "-C", "-P", "--unset", "--chdir"),
+    "exec": ("-a",),
+    "nice": ("-n", "--adjustment"),
+    "stdbuf": ("-i", "-o", "-e", "--input", "--output", "--error"),
+    "sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-r", "-t", "-U", "--user", "--group",
+             "--host", "--prompt", "--chdir", "--chroot", "--role", "--type", "--other-user"),
+    "time": ("-f", "-o", "--format", "--output"),
+    "timeout": ("-s", "-k", "--signal", "--kill-after"),
+    "xargs": ("-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-s", "-S", "--arg-file", "--delimiter",
+              "--max-args", "--max-procs", "--max-chars", "--process-slot-var"),
 }
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 STDIN_PATHS = (["/dev/stdin"], ["/dev/fd/0"])
@@ -90,6 +97,16 @@ def arithmetic(command, index):
     """End of the (( )) that starts at index, or None when it is two nested subshells."""
     end = closing(command, index + 1)
     return end if closing(command, index + 2) == end - 1 else None
+
+
+def takes_next(option, value_flags):
+    """Whether this option's value is the following word; short options may be clustered."""
+    if option.startswith("--"):
+        return option in value_flags
+    for position, letter in enumerate(option[1:], 1):
+        if "-" + letter in value_flags:
+            return position == len(option) - 1
+    return False
 
 
 def body_substitutions(body):
@@ -393,8 +410,8 @@ class Guard:
     def program(self, words, depth):
         words = list(words)
         while words:
-            if words[0] == "function":
-                del words[:2]  # "function NAME"; the body follows.
+            if words[0] == "function" or (words[0] == "coproc" and words[2:3] == ["{"]):
+                del words[:2]  # The name; the body follows.
                 continue
             if words[0] in KEYWORDS or ASSIGNMENT.match(words[0]):
                 words.pop(0)
@@ -410,12 +427,12 @@ class Guard:
                 option = words.pop(0)
                 if option == "--":
                     break
-                if name == "env" and (option.startswith("-S") or option.startswith("--split-string")):
-                    value = option[2:] if option.startswith("-S") else option.partition("=")[2]
-                    self.command(" ".join(([value] if value else []) + words), depth + 1)
+                split = name == "env" and re.fullmatch(r"(?:-[iv0]*S|--split-string(?:=|$))(.*)", option, re.DOTALL)
+                if split:
+                    self.command(" ".join(([split[1]] if split[1] else []) + words), depth + 1)
                     return
                 replaces = replaces or option.startswith(("-I", "-J"))
-                if option in WRAPPERS[name] and words:
+                if takes_next(option, WRAPPERS[name]) and words:
                     words.pop(0)
             if name == "timeout" and words:
                 words.pop(0)  # The duration.

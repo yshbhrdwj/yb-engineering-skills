@@ -37,6 +37,10 @@ BLOCKED = (
     # in-place, function bodies and xargs replacement
     "sed -I '' s/keep/gone/ victim", "sed -I.bak s/a/b/ app.py", "function f { rm victim; }; f",
     "function f() { rm victim; }; f", "echo victim | xargs -J % rm %",
+    # runner options whose value is a separate word
+    "nice --adjustment 5 rm app.py", "ls | xargs -0n 1 rm", "ls | xargs --max-args 1 rm", "env -iu X rm app.py",
+    "env -iS 'rm app.py'", "sudo -D /tmp rm app.py", "timeout -vs KILL 60 rm app.py", "time -o /tmp/t rm app.py",
+    "coproc gate { rm app.py; }", "env -iu X gh pr merge 7", "nice --adjustment 5 git push",
     # a reassigned TMPDIR is not the temporary folder
     'TMPDIR=.; echo x > $TMPDIR/victim', 'export TMPDIR=$PWD && rm $TMPDIR/victim',
     'for TMPDIR in .; do rm "$TMPDIR/victim"; done', 'unset TMPDIR; rm -rf "$TMPDIR/src"',
