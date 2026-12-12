@@ -30,7 +30,7 @@ Prefer spacing and alignment to lines. Where lines are needed (tables, dense pan
 
 ## Interactive states
 
-Each interactive role defines rest, hover, pressed, focus, selected, disabled, and (for inputs) invalid. Derive hover and pressed by consistent lightness shifts of the same role (or `color-mix()` with the text color), so every control behaves alike. Focus uses a dedicated ring color with 3:1 contrast against the surrounding background, offset from the control so it is visible on any fill. Disabled lowers contrast and removes affordance but should remain legible enough to read why it is unavailable; prefer explaining the reason to disabling silently.
+Each interactive role defines the states that apply, using the names in the [component contract](components.md#contract-template). Derive hover and pressed by consistent lightness shifts of the same role (or `color-mix()` with the text color), so every control behaves alike. Focus-visible uses a dedicated ring color, offset from the control so it is visible on any fill; contrast and thickness per the [focus rules](accessibility-design.md#focus-order-and-visibility). Disabled lowers contrast and removes affordance but should remain legible enough to read why it is unavailable; prefer explaining the reason to disabling silently.
 
 ## CSS variables
 
