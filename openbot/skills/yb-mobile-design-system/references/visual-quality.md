@@ -39,4 +39,4 @@ Items are Heuristic unless a criterion is named.
 
 ## Distinguishing defects from taste
 
-A finding is a defect when it has a user effect (misread, missed, mis-tapped, excluded, slowed, distrusted) or breaks the accepted system. Different-but-valid choices, personal preferences, and pattern bans without an effect are Taste and stay optional.
+A finding is a defect when it has a user effect (misread, missed, mis-tapped, excluded, slowed, distrusted) or breaks the accepted system. Otherwise it is Taste ([strength labels](../SKILL.md#review-procedure)).
