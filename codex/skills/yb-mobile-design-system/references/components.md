@@ -37,7 +37,7 @@ Shared rules that apply to every component:
 ## Actions
 
 - **Primary button**: one per view or section; filled; label is a specific verb ("Pay $24.00", "Save workout"). Height 44–56 depending on product density; full width on compact phones for primary flows, intrinsic width otherwise. Loading shows progress inside the button and blocks duplicates. Defects: multiple competing primaries; generic labels ("Submit", "OK"); disabled primaries with no explanation of what is missing.
-- **Secondary and tertiary**: tonal, outlined, or text buttons; visibly lower emphasis but still clearly tappable (3:1 boundary contrast for outlined).
+- **Secondary and tertiary**: tonal, outlined, or text buttons; visibly lower emphasis but still clearly tappable (3:1 boundary contrast for outlined buttons where required ([Common thresholds](../SKILL.md#common-thresholds))).
 - **Icon button**: 24 icon in a 44 pt (iOS) / 48 dp (Android) target (Guideline; [Common thresholds](../SKILL.md#common-thresholds)); accessible name; tooltip or long-press label on Android where helpful. Toggle icon buttons expose selected state.
 - **Floating action**: Android FAB for the primary constructive action; avoid on iOS unless the product design system deliberately uses it. Keep clear of navigation bars and snackbars.
 - **Segmented control / button group**: two to five mutually exclusive options of the same type; equal widths when labels allow; selected state not by color alone.
