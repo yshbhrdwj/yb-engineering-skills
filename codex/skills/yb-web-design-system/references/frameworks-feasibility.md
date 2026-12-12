@@ -1,6 +1,6 @@
 # Frameworks and feasibility
 
-How design decisions are usually expressed per stack, and what they cost. These are constraints to name in a specification, not measurements: never state a performance number you did not measure. Detect the stack from the project (`package.json`, config files) before advising; never assume one. Check the project's installed versions against current documentation when an API is version-sensitive (versions in source-registry).
+How design decisions are usually expressed per stack, and what they cost. These are constraints to name in a specification, not measurements: never state a performance number you did not measure. Detect the stack from the project (`package.json`, config files) before advising; never assume one. Check the project's installed versions against current documentation when an API is version-sensitive.
 
 ## Expressing tokens by stack
 
@@ -23,7 +23,7 @@ How design decisions are usually expressed per stack, and what they cost. These 
 - **Animation:** animate `transform` and `opacity`. Blur, `backdrop-filter`, large shadows, and filters on big or many elements are expensive to paint, especially on low-end devices. Scroll-linked effects driven by script compete with input responsiveness (Interaction to Next Paint).
 - **DOM size:** decorative wrappers, duplicated mobile and desktop markup, and large hidden menus add nodes, style recalculation, and accessibility-tree noise. Prefer one responsive structure over two hidden copies.
 - **Long lists and grids:** beyond a few hundred rows, specify pagination or virtualization; virtualization breaks find-in-page, can confuse screen readers, and needs stable row heights. Say which the design assumes.
-- **Compatibility:** check Baseline status on MDN for newer CSS before relying on it. As checked for the registry, container size queries, `color-mix()`, `oklch()`, `popover`, `text-wrap`, and `<dialog>` are widely available; `light-dark()`, same-document view transitions, and anchor positioning are newly available; the `closedby` dialog attribute has limited availability. Provide a fallback or progressive enhancement for anything not widely available.
+- **Compatibility:** check Baseline status on MDN at use time before relying on newer CSS or HTML, and give a fallback or progressive enhancement for anything not Widely available.
 - **SEO and structure:** marketing pages need server-rendered content, one `h1`, meaningful heading order, real text (not text in images), descriptive link text, and stable URLs. Client-only rendering of essential content and infinite scroll without paginated URLs harm discoverability.
 
 ## Core Web Vitals, for naming constraints

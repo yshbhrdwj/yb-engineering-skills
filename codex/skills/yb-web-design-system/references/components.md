@@ -28,7 +28,8 @@ Verify: <observable checks>
 - Geometry: height from label line-height plus padding; horizontal padding about 1.5–2× vertical; icon gap from the spacing scale; inline icons sized to the label's cap height. Buttons beside inputs share their height token. Minimum target 24×24 CSS px (WCAG 2.2 AA), with 44px a common recommendation for touch-primary contexts.
 - States: hover and pressed by consistent lightness shift; focus-visible ring offset from the control, per the [focus rules](accessibility-design.md#focus-order-and-visibility); loading keeps width (spinner replaces or precedes label, label stays for the accessible name) and blocks duplicate activation; disabled explains why nearby when the reason is not obvious.
 - Semantics: `<button type="button|submit">`, `<a href>`. Icon-only buttons need an accessible name (`aria-label` or visually hidden text) and usually a tooltip. Toggle buttons use `aria-pressed`.
-- Defects: `div` with click handlers; links styled as buttons that submit; full-width buttons on desktop forms; mismatched heights next to inputs; text that looks high because padding ignores the label's descender-free glyphs; destructive actions styled as primary.
+- Defects: `div` with click handlers; links styled as buttons that submit; mismatched heights next to inputs; text that looks high because padding ignores the label's descender-free glyphs; destructive actions styled as primary.
+- Heuristic: avoid full-width buttons on desktop forms.
 - Verify: Tab reaches it, Enter/Space activate buttons and Enter activates links, focus ring visible on every fill, label not clipped at 200% text.
 
 ## Inputs: fields, selection, and forms
@@ -45,7 +46,7 @@ Verify: <observable checks>
 ## Navigation
 
 - Site navigation: a list of links in `<nav aria-label>`; current page marked with `aria-current="page"` and a visible non-color indicator. Dropdowns use the disclosure pattern (a button with `aria-expanded` controlling a list of links), opened by click or Enter/Space, closed by Escape with focus returned to the button. Do not use `role="menu"` for site navigation: menu roles promise application-style arrow-key behavior that link lists do not provide.
-- Hover-to-open alone excludes keyboard and touch users and fires accidentally; if hover opens, click and keyboard must too, with a short close delay.
+- Hover-to-open alone excludes keyboard and touch users and fires accidentally; if hover opens, click and keyboard must too, with a close delay of about 300 ms (Heuristic).
 - Application navigation: sidebar for many destinations or deep hierarchy; top bar for few; tabs only for switching views of the same object (`role="tablist"` with arrow keys, one tab stop). Breadcrumbs for deep hierarchy, in a `nav` with `aria-label`.
 - Responsive: collapse to a menu button when items no longer fit at readable size, decided by content (container or measured breakpoint), not a fixed device width. The collapsed panel is a disclosure or a modal dialog; if it covers the page, it needs dialog focus behavior. Keep search and the primary CTA visible outside the collapsed menu when they are the main tasks.
 - Defects: icon-only hamburger without name; menu that traps or loses focus; current page shown only by color; mega menus with no keyboard path; navigation that reorders between widths.

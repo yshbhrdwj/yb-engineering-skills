@@ -1,6 +1,6 @@
-# Source registry
+# Web design sources
 
-External sources this skill relies on, what each was used for, and when it was checked. Recheck version-sensitive entries before relying on them for a specific project; the project's installed versions win over this table.
+Maintainer record for `yb-web-design-system`; it does not ship with the skill. External sources the skill relies on, what each was used for, and when it was checked. A Baseline date is the month a feature reached every core browser ("newly"); "widely" follows 30 months later. Check MDN again at use time. Recheck version-sensitive entries before relying on them for a specific project; the project's installed versions win over this table.
 
 | Source | Used for | Checked |
 | --- | --- | --- |
@@ -12,18 +12,18 @@ External sources this skill relies on, what each was used for, and when it was c
 | [APG dialog (modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) | Focus entry, Tab containment, Escape, focus return, labelling | 2026-11-01 |
 | [APG disclosure navigation](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) | Site navigation without the menu role | 2026-11-01 |
 | [APG read me first](https://www.w3.org/WAI/ARIA/apg/practices/read-me-first/) | "No ARIA is better than bad ARIA" | 2026-11-01 |
-| [MDN dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) | `showModal()` inertness and Escape; widely available | 2026-11-01 |
-| [MDN closedBy](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/closedBy) | Limited availability | 2026-11-01 |
-| [MDN popover](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/popover) | Widely available since April 2024 | 2026-11-01 |
-| [MDN anchor-name](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/anchor-name) | Anchor positioning newly available (2026) | 2026-11-01 |
-| [MDN container-type](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/container-type) | Container size queries widely available | 2026-11-01 |
+| [MDN dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) | `showModal()` inertness and Escape; newly March 2022, widely 2024-09-14 | 2026-12-13 |
+| [MDN closedBy](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/closedBy) | Limited availability | 2026-12-13 |
+| [MDN popover](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/popover) | MDN banner: since April 2024, shown as widely. The [whole feature](https://api.webstatus.dev/v1/features/popover), with iOS light dismiss, is newly 2025-01-27 and not yet widely | 2026-12-13 |
+| [MDN anchor-name](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/anchor-name) | MDN banner: newly since January 2026. The [whole feature](https://api.webstatus.dev/v1/features/anchor-positioning) is newly 2026-12-08 | 2026-12-13 |
+| [MDN container-type](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/container-type) | Container size queries: newly February 2023, widely 2025-08-14 | 2026-12-13 |
 | [MDN length units](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) | `cqi`, `svh`, `dvh`, `lvh` definitions | 2026-11-01 |
-| [MDN oklch()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/oklch) | Components and ranges; widely available since May 2023 | 2026-11-01 |
-| [MDN color-mix()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/color-mix) | Widely available | 2026-11-01 |
-| [MDN light-dark()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/light-dark) | Newly available (2024) | 2026-11-01 |
-| [MDN text-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/text-wrap) | `balance` and `pretty` behavior and line limits; widely available | 2026-11-01 |
-| [MDN prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion) | Values; widely available | 2026-11-01 |
-| [MDN startViewTransition](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition) | Same-document view transitions newly available (2025) | 2026-11-01 |
+| [MDN oklch()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/oklch) | Components and ranges; newly May 2023, widely 2025-11-09 | 2026-12-13 |
+| [MDN color-mix()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/color-mix) | Newly May 2023, widely 2025-11-09 | 2026-12-13 |
+| [MDN light-dark()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/light-dark) | Newly May 2024, widely 2026-11-13 | 2026-12-13 |
+| [MDN text-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/text-wrap) | `balance` and `pretty` behavior and line limits. Shorthand: widely (since March 2024); `balance` value: newly 2024-05-13, widely 2026-11-13; [`pretty` value](https://api.webstatus.dev/v1/features/text-wrap-pretty): limited | 2026-12-13 |
+| [MDN prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion) | Values; newly January 2020, widely 2022-07-15 | 2026-12-13 |
+| [MDN startViewTransition](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition) | Same-document view transitions: newly 2025-10-14 | 2026-12-13 |
 | [web.dev Web Vitals](https://web.dev/articles/vitals) | LCP, INP, CLS thresholds at the 75th percentile; INP replaced FID in 2024 | 2026-11-01 |
 | [Tailwind theme variables](https://tailwindcss.com/docs/theme) | v4 `@theme`, namespaces, CSS variable exposure | 2026-11-01 |
 | [Tailwind dark mode](https://tailwindcss.com/docs/dark-mode) | Media-query default, `@custom-variant`; docs at v4.3 | 2026-11-01 |
