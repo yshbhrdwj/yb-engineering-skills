@@ -385,7 +385,12 @@ print(json.dumps(out))
                 subprocess.run(["/bin/bash", "-c", command], cwd=self.repo,
                                env=self.env, capture_output=True, text=True, timeout=5)
                 actual = any(call[:2] == ["pr", "merge"] for call in self.calls())
-                self.assertEqual(actual, executes)
+                expected = executes
+                if command.startswith('env -S "command '):
+                    # `env` needs a program, not the shell builtin: macOS ships
+                    # /usr/bin/command, Ubuntu does not. The hook blocks on both.
+                    expected = shutil.which("command", path=self.env["PATH"]) is not None
+                self.assertEqual(actual, expected)
 
     def test_wrappers_compound_substitution_auto_and_admin_are_blocked(self):
         direct = f"gh pr merge 7 --match-head-commit {HEAD}"
