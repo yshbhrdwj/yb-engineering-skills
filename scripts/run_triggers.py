@@ -35,6 +35,8 @@ def read_catalog(path):
             raise ValueError(f'{case_id}: a prompt and expect are required')
         if (expected is not None and not isinstance(expected, str)) or not isinstance(forbidden, list):
             raise ValueError(f'{case_id}: invalid expect or must_not')
+        if not isinstance(row.get('manual', False), bool):
+            raise ValueError(f'{case_id}: manual must be boolean')
         skills = ([expected] if expected is not None else []) + forbidden
         if any(not isinstance(name, str) or not re.fullmatch(r'yb-[a-z0-9-]+', name)
                or not (SKILLS / name / 'SKILL.md').is_file() for name in skills):
@@ -52,6 +54,9 @@ def score(rows, folder):
     results = []
     for row in rows:
         case_id = row['id']
+        if row.get('manual'):
+            results.append({'id': case_id, 'status': 'manual_pending', 'observed': [], 'forbidden': []})
+            continue
         loaded, completed = set(), False
         try:
             for line in (folder / f'{case_id}.jsonl').read_text(encoding='utf-8').splitlines():
@@ -103,6 +108,8 @@ def execute(rows, args):
         'harness_sha256': sha256(Path(__file__).read_bytes()).hexdigest(),
     }, indent=2) + '\n', encoding='utf-8')
     for row in rows:
+        if row.get('manual'):
+            continue
         case_id = row['id']
         with tempfile.TemporaryDirectory(prefix='yb-trigger-') as temporary:
             sandbox = Path(temporary)
@@ -163,7 +170,7 @@ def main(argv=None):
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))
-    return int(any(row['status'] != 'passed' for row in report))
+    return int(any(row['status'] not in {'passed', 'manual_pending'} for row in report))
 
 
 if __name__ == '__main__':

@@ -117,9 +117,11 @@ class EvalReviewTests(unittest.TestCase):
 
     def test_explicit_trigger_runner_records_host_and_continues_after_a_failure(self):
         catalog = self.root / 'triggers.jsonl'
-        catalog.write_text('\n'.join(json.dumps({
-            'id': name, 'prompt': prompt, 'expect': None, 'must_not': ['yb-code-reviewer'],
-        }) for name, prompt in [('failed', 'fail on this'), ('success', 'plain prompt')]))
+        rows = [dict(id=name, prompt=prompt, expect=None, must_not=['yb-code-reviewer'])
+                for name, prompt in [('failed', 'fail on this'), ('success', 'plain prompt')]]
+        rows.append(dict(id='manual', prompt='/yb-merge-pr Plan only', expect='yb-merge-pr',
+                         must_not=['yb-code-reviewer'], manual=True))
+        catalog.write_text('\n'.join(json.dumps(row) for row in rows))
         host = self.root / 'fake-claude'
         host.write_text(f'#!{sys.executable}\n' + '''import json, pathlib, sys
 args = sys.argv[1:]
@@ -144,6 +146,11 @@ print(json.dumps({'type': 'result', 'is_error': False}))
         self.assertEqual(json.loads((target / 'run_metadata.json').read_text())['host'], 'test-host 1')
         self.assertEqual(json.loads((target / 'success.jsonl').read_text())['type'], 'result')
         self.assertFalse((target / '.claude').exists())
+        self.assertFalse((target / 'manual.jsonl').exists())
+        self.assertEqual(json.loads(run.stdout)[2]['status'], 'manual_pending')
+        offline = self.run_script('run_triggers.py', 'score', '--case', 'manual', target)
+        self.assertEqual(offline.returncode, 0, offline.stderr)
+        self.assertEqual(json.loads(offline.stdout)[0]['status'], 'manual_pending')
 
 
 if __name__ == '__main__':
