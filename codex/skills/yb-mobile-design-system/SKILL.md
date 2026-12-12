@@ -26,11 +26,19 @@ Escalate only when a shared token or component causes the defect, and say so. Ne
 
 ## Review procedure
 
-For every review or audit, do all three steps; they catch what reading alone misses.
+For every review or audit, do all three steps, scaled to the mode. Modes 1–2: sweep only the changed files, with only the patterns for the concern, and compute only changed or flagged pairs. Modes 3–4: full sweep, grouped by pattern; open at most 3 hits per pattern first. More than 20 hits on one pattern is one systemic token or component finding, not 20.
 
-1. **Sweep.** Run the static sweep in [audit-qa](references/audit-qa.md) over the whole scope before judging files one by one. Each hit is a candidate to confirm, not a finding.
-2. **Compute.** Run `scripts/contrast.py` (in this skill's folder; usage in [audit-qa](references/audit-qa.md#contrast-computation)) on every text, icon, and boundary color pair in scope and paste its output. Never estimate contrast by eye.
-3. **Gate.** Before reporting, each finding needs a location, evidence (source, rendered, measured, tested, or assumed), a user effect or authority conflict, a strength, a root-cause fix, and a retest. Check the authority's accepted exceptions first; drop anything without an effect.
+1. **Sweep.** Run `sh scripts/sweep-mobile.sh <rn|flutter|swiftui|compose> <path>...` (in this skill's folder; [what to confirm](references/audit-qa.md#static-sweep)) before judging files one by one. A hit is a candidate, not a finding.
+2. **Compute.** Run `scripts/contrast.py` (same folder; [usage](references/audit-qa.md#contrast-computation)) on those text, icon, and boundary color pairs and paste its output. Never estimate contrast by eye.
+3. **Gate.** Check the authority's accepted exceptions and drop anything without a user effect or authority conflict. Each finding has:
+   - **Location**: screen, component, state, platform.
+   - **Observation** and evidence: source, rendered, measured, tested, or assumed. Say "appears" for unmeasured visual judgments.
+   - **Why it matters**: user effect or system consistency.
+   - **Strength** (below). Split a finding whose parts differ: a missing accessible name fails WCAG 4.1.2; a 30 pt target misses platform guidance but passes 2.5.8.
+   - **Root-cause fix**: the token, component, or pattern to change, with any tradeoff.
+   - **Retest**: the state and setting that confirms it.
+
+Weak: "Cards have inconsistent spacing." Strong: "`ActivityCard` pads 12 and `GoalCard` 16 for the same hierarchy, breaking the alignment rhythm. Move both to `inset.card`; retest at the largest text size." *(source; Heuristic)* Merge findings with a shared cause; no defects is a valid result.
 
 Strength: **Required** only when a named criterion is actually failed (WCAG 1.4.3 at 2.8:1). Platform guidance such as 44 pt targets is **Guideline**. Then **Heuristic**. **Taste** is never a defect.
 
@@ -61,15 +69,27 @@ Large text: at least 24 pt/dp regular or at least 18.66 pt/dp bold. WCAG's 18 pt
 
 ## References
 
-| Need | Read |
+Read one section, not the file: `grep -n '^## '` it, then Read with offset and limit.
+
+| Reference | Read only when |
 | --- | --- |
-| Type, spacing and icons, color and imagery, adaptation | [typography](references/typography.md), [spacing-geometry](references/spacing-geometry.md), [color-surfaces](references/color-surfaces.md), [adaptive-layout](references/adaptive-layout.md) |
-| Platform behavior and code mapping | [ios](references/ios.md), [android](references/android.md), [implementation](references/implementation.md) |
-| Feel and inclusion | [interaction-motion](references/interaction-motion.md), [accessibility](references/accessibility.md) |
-| Component contracts (one section) | [components](references/components.md), [content-overlays-flows](references/content-overlays-flows.md) |
-| Scoring, or calibrating defect versus taste | [visual-quality](references/visual-quality.md) |
-| Product context (one section) | [industries](references/industries.md) |
-| Version checks | [sources](references/sources.md) |
+| [typography](references/typography.md) | setting type roles or fixing a type defect |
+| [spacing-geometry](references/spacing-geometry.md) | deciding spacing, radius, icons, or alignment |
+| [color-surfaces](references/color-surfaces.md) | deciding palette, surfaces, state color, or imagery |
+| [adaptive-layout](references/adaptive-layout.md) | the screen must work on tablets, foldables, rotation, or large widths |
+| [ios](references/ios.md) | deciding iOS behavior: the section for that concern |
+| [android](references/android.md) | deciding Android behavior: the section for that concern |
+| [implementation](references/implementation.md) | mapping a decision to code: your stack's section |
+| [interaction-motion](references/interaction-motion.md) | deciding feedback, gestures, motion, haptics, or keyboard behavior |
+| [accessibility](references/accessibility.md) | checking a criterion (Requirement map) or one access need |
+| [components](references/components.md) | specifying a component: its family section |
+| [content-overlays-flows](references/content-overlays-flows.md) | designing content states, overlays, or a specialized flow |
+| [audit-qa](references/audit-qa.md) | reviewing or auditing: Static sweep and Rendered inspection |
+| [design-direction](references/design-direction.md) | writing a Mode 4 direction brief |
+| [design-system-workflow](references/design-system-workflow.md) | a Mode 4 direction is accepted |
+| [visual-quality](references/visual-quality.md) | the user asks for a score |
+| [industries](references/industries.md) | product context matters: one industry section |
+| [sources](references/sources.md) | an answer depends on a version, store rule, or date |
 
 ## Verify
 

@@ -69,6 +69,8 @@ Semantic fonts (`.body`, `.headline`) and `Font.custom(_:size:relativeTo:)` for 
 
 ## Defects to detect
 
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
+
 Hardcoded sizes and colors bypassing the theme; font scaling disabled globally; JS reimplementation of native navigation that loses back gestures; `SafeAreaView` from core on Android; insets applied twice; a new styling or animation library added for one screen; platform checks scattered through components instead of tokens.
 
 Sources: React Native, Expo, React Navigation, Flutter, SwiftUI, and Jetpack Compose documentation (see sources.md).

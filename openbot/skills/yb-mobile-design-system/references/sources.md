@@ -4,6 +4,19 @@ Open only to verify a version-sensitive claim the answer depends on. Primary sou
 
 **Strength**: normative (a standard, law, or store rule), recommended (official platform guidance), reference (official API documentation). **Checked** gives the last verification; "stable" means long-standing guidance not rechecked on 1 November 2026; "verify" means confirm before relying on specifics. When a primary source is inaccessible, keep the uncertainty explicit.
 
+## Version facts
+
+All checked 12 December 2026. Verify against the installed SDK before relying on one.
+
+| Fact | Source |
+| --- | --- |
+| Liquid Glass material introduced with iOS 26 | https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/ |
+| App Store Connect uploads need Xcode 26 or later with an iOS 26 SDK or later (since 28 April 2026) | https://developer.apple.com/news/upcoming-requirements/ |
+| Android: apps targeting API 35 are edge-to-edge by default on Android 15 | https://developer.android.com/about/versions/15/behavior-changes-15 |
+| Android: apps targeting API 36 cannot opt out of edge-to-edge on Android 16; predictive back animations on by default; orientation and resizability limits ignored on displays 600 dp and wider | https://developer.android.com/about/versions/16/behavior-changes-16 |
+| Google Play: new apps and updates target API 36 since 31 August 2026 (Wear OS and Automotive: 35; some other form factors differ) | https://developer.android.com/google/play/requirements/target-sdk |
+| Expo SDK 58 (14 October 2026): React Native 0.88, built for iOS 27, which requires the UIKit scene-based life cycle | https://expo.dev/changelog/sdk-58 |
+
 ## Apple
 
 | Source | Topic | Strength | Checked | Version assumptions |
@@ -39,7 +52,7 @@ Open only to verify a version-sensitive claim the answer depends on. Primary sou
 | Source | Topic | Strength | Checked | Version assumptions |
 | --- | --- | --- | --- | --- |
 | React Native, https://reactnative.dev/docs/ | Core components and APIs | reference | verify per installed version | — |
-| Expo changelog, https://expo.dev/changelog | SDK features and defaults | reference | checked 1 Nov 2026 (SDK 57 with React Native 0.86) | Newer releases likely |
+| Expo changelog, https://expo.dev/changelog | SDK features and defaults | reference | checked 12 Dec 2026 (see Version facts) | Newer releases likely |
 | React Navigation, https://reactnavigation.org/docs/ | Native stack, tabs, headers, sheets | reference | verify per installed version | — |
 | Flutter, https://docs.flutter.dev/ | Theming, adaptive widgets, semantics | reference | verify per installed version | — |
 | SwiftUI, https://developer.apple.com/documentation/swiftui | Views, accessibility, materials | reference | verify availability by OS | — |

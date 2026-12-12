@@ -4,7 +4,7 @@ Native iOS behavior is a usability contract: people expect edge-swipe back, shee
 
 Why it matters: people build muscle memory across every app on the device. Matching system behavior means nothing new to learn, assistive technologies work as expected, and the app inherits future OS improvements. A coherent custom visual style is fine; custom behavior that breaks these expectations is a usability cost that needs a reason.
 
-Version note: iOS 26 introduced a new material system (Liquid Glass) for navigation and controls, floating and minimizing tab bars, and concentric control shapes; later releases adjusted it. Check the deployment target and the SDK the app builds with, and verify current guidance before depending on version-specific behavior.
+Version note: navigation and controls use the Liquid Glass material, floating and minimizing tab bars, and concentric control shapes, from the releases listed in [version facts](sources.md#version-facts). Check the deployment target and the build SDK, and verify guidance before depending on version-specific behavior.
 
 ## Navigation
 
@@ -55,6 +55,8 @@ Version note: iOS 26 introduced a new material system (Liquid Glass) for navigat
 - Subscription screens must show price, period, and renewal terms clearly before purchase.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 Custom back buttons that disable edge swipe; tab bars used for actions; modal stacks more than one level deep; sheets that lose input on dismiss; alerts for non-critical information; non-system controls that ignore Dynamic Type; content hidden under a floating tab bar or home indicator; large titles on detail screens; hamburger drawers replacing a tab bar without a reason.
 
