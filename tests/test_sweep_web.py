@@ -83,7 +83,9 @@ class WebSweepTests(unittest.TestCase):
         self.assertEqual(counts["Menu role"], 1)
 
     def test_skips_dependencies_build_output_and_minified_files(self):
-        for relative in ("node_modules/x/a.css", "dist/a.css", ".next/a.css", "app.min.css"):
+        for relative in ("node_modules/x/a.css", "dist/a.css", ".next/a.css", "app.min.css",
+                         ".venv/lib/a.css", "venv/a.css", "lib/site-packages/a.css",
+                         "dist-e2e/assets/a.css", "target/a.css"):
             self.write(relative, "a { outline: none }\n")
         self.write("src/a.css", "a { outline: none }\n")
         self.assertEqual(self.counts()["Removed outline"], 1)

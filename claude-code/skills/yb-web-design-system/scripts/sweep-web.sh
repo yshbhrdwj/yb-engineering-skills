@@ -48,7 +48,8 @@ check() {
     --include='*.vue' --include='*.svelte' --include='*.astro' --exclude='*.min.*' \
     --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build \
     --exclude-dir=out --exclude-dir=coverage --exclude-dir=vendor --exclude-dir=.next \
-    --exclude-dir=.nuxt --exclude-dir=.svelte-kit \
+    --exclude-dir=.nuxt --exclude-dir=.svelte-kit --exclude-dir='dist-*' \
+    --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages --exclude-dir=target \
     -e "$pattern" -- "$@")
   total=$(printf '%s\n' "$hits" | grep -c .)
   echo "== $name: $total"
