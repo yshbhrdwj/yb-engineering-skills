@@ -142,6 +142,23 @@ class SummarizeTests(unittest.TestCase):
 
 
 class CatalogIntegrityTests(unittest.TestCase):
+    def test_each_skill_has_five_cases_a_clean_control_and_a_trap(self):
+        root = Path(__file__).resolve().parents[1]
+        cases = json.loads((root / "evals/cases.json").read_text())["cases"]
+        skills = json.loads((root / "skills.json").read_text())["skills"]
+        for skill in skills:
+            with self.subTest(skill=skill):
+                role_cases = [case for case in cases if case["skill"] == skill]
+                self.assertGreaterEqual(len(role_cases), 5)
+                self.assertTrue(any(case.get("clean_control") is True for case in role_cases))
+                self.assertTrue(any(case.get("traps") for case in role_cases))
+                for case in role_cases:
+                    self.assertIs(type(case.get("acceptance_version")), int)
+                    self.assertGreater(case["acceptance_version"], 0)
+                    self.assertGreaterEqual(case["max_tokens_delta"], 0)
+                    if case.get("clean_control"):
+                        self.assertFalse(case.get("seeded_defects"))
+
     def test_public_cases_cover_each_current_skill_with_real_fixtures(self):
         root = Path(__file__).resolve().parents[1]
         cases = json.loads((root / "evals/cases.json").read_text())["cases"]
