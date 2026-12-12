@@ -7,7 +7,7 @@ Describe the concrete problem and what this changes. Name affected skills/platfo
 - [ ] `python3 scripts/validate.py`
 - [ ] `python3 -m unittest discover -s tests -v`
 - [ ] `python3 scripts/package.py`
-- [ ] Shared instructions updated in both platform editions, where applicable
+- [ ] Shared instructions updated in all three editions (`claude-code`, `codex`, `openbot`), where applicable
 
 Describe behavioral trials and actual results when instructions changed. State skipped checks and remaining limits.
 
