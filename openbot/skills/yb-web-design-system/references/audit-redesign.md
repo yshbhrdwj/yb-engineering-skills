@@ -4,7 +4,14 @@ The audit is a design critique for setting direction. Independent defect review 
 
 ## Audit lenses
 
-Aesthetic quality, functional UX, consistency (count distinct colors, sizes, radii, shadows, spacing and control heights; near-duplicates mean missing tokens or shared components), responsiveness (narrow, intermediate, wide, 200% text, coarse pointers), accessibility (requirements apart from recommendations, as in accessibility-design), and technical cost.
+Check each:
+
+- Aesthetic quality.
+- Functional UX.
+- Consistency: count distinct colors, sizes, radii, shadows, spacing and control heights; near-duplicates mean missing tokens or shared components.
+- Responsiveness: narrow, intermediate and wide widths, 200% text, coarse pointers.
+- Accessibility: requirements apart from recommendations, as in accessibility-design.
+- Technical cost.
 
 Run `sh <skill-folder>/scripts/sweep-web.sh <path>...` first; it often finds the root causes: raw hex colors, pixel type sizes, removed outlines, `100vh`, disabled zoom, click handlers on `div` or `span`, `!important` and `role="menu"`. It prints a count and 3 hits per pattern (`--all` shows every hit) and reads one line at a time. A hit is a candidate to confirm. Search by hand for one-off `margin` offsets and fixed widths, and for every pattern without a POSIX shell. Report counts and locations you actually found.
 
