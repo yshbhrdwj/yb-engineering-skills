@@ -12,7 +12,7 @@ Scale depth to harm and exposure, not diff size. Escalate a row when exposure or
 | Reusable form component | Component tests for states, validation, labels, and keyboard; a few consuming screens |
 | Dashboard screen | Loading, empty, partial, error, and large data; filters and permissions; responsive layouts; one end-to-end journey |
 | Navigation rewrite | Every entry route and deep link, back behavior, state restoration, and authentication redirects |
-| Complete redesign | Per slice, affected journeys and visual regression on shared components; then the accessibility and browser and device matrix |
+| Complete redesign | Per slice, affected journeys and visual regression on shared components; then accessibility checks and the browser and device matrix |
 | Schema migration or backfill | Rerun on production-shaped test data without live personal data; check row counts and invariants; test interruption and resume |
 | Auth or permission change | Allowed, denied and cross-tenant cases for each role |
 | Critical financial action | Exact amounts and rounding, duplicate submits, idempotency, interrupted and retried operations, authorization, audit trail, and failure messaging on every supported platform |
