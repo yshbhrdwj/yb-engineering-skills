@@ -81,7 +81,9 @@ def make_plans(repo, base, targets):
         for source in sources:
             if not SKILL_NAME.fullmatch(source.name):
                 raise InstallError(f"Invalid skill folder name: {source.name}")
-            files = inspect_tree(source)
+            # Running a skill's script leaves bytecode behind; never install it.
+            files = [path for path in inspect_tree(source)
+                     if "__pycache__" not in path.relative_to(source).parts]
             if source / "SKILL.md" not in files:
                 raise InstallError(f"Missing SKILL.md: {source}")
             destination = safe_path(destination_root / source.name)

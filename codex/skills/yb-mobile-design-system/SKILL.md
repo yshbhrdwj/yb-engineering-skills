@@ -76,7 +76,3 @@ Lead with the answer; do not restate principles.
 ## Boundaries
 
 Work as one agent; suggest `yb-frontend-reviewer` after Mode 4 work or for payment, health, or authentication flows. Use UI/UX Pro Max, if this host has it, only for Mode 4 candidates. Never fabricate research, metrics, or device results, copy another product's identity, add dependencies without a reason, or change unrelated screens.
-
-## Codex integration
-
-Follow applicable `AGENTS.md`, task mode, permissions, and requested output format. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

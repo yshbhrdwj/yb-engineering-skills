@@ -1,6 +1,7 @@
 """Repository-level mutation tests; all changes stay inside temporary copies."""
 
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,8 +21,10 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="yb-validation-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        for platform in validator.FOOTERS:
+        for platform in validator.PLATFORMS:
             shutil.copytree(REPOSITORY / platform / "skills", self.root / platform / "skills", symlinks=True)
+        shutil.copy2(REPOSITORY / "skills.json", self.root / "skills.json")
+        (self.root / "START-HERE.md").write_text(validator.FOUR_CASES + "\n", encoding="utf-8")
         (self.root / "README.md").write_text(
             "# Test repository\n\n[Skill](codex/skills/yb-frontend-reviewer/SKILL.md)\n",
             encoding="utf-8",
@@ -38,14 +41,14 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.assertEqual(validator.validate(self.root), [])
 
     def test_missing_reference_is_reported_even_when_both_platforms_match(self):
-        for platform in validator.FOOTERS:
+        for platform in validator.PLATFORMS:
             (self.skill(platform) / "references/interaction-probes.md").unlink()
         self.assert_error("missing local link target 'references/interaction-probes.md'")
 
     def test_shared_core_drift(self):
         path = self.skill("claude-code") / "SKILL.md"
         original = path.read_text(encoding="utf-8")
-        changed = original.replace("\n## Claude Code integration", "\nChanged instruction.\n\n## Claude Code integration", 1)
+        changed = original + "\nChanged instruction.\n"
         self.assertNotEqual(changed, original, "mutation target missing; update this test")
         path.write_text(changed, encoding="utf-8")
         self.assert_error("shared core differs from Codex")
@@ -64,7 +67,7 @@ class ValidateRepositoryTests(unittest.TestCase):
     def test_openbot_edition_matches_codex_and_keeps_spec_frontmatter(self):
         path = self.skill("openbot") / "SKILL.md"
         original = path.read_text(encoding="utf-8")
-        changed = original.replace("\n## OpenBot integration", "\nChanged instruction.\n\n## OpenBot integration", 1)
+        changed = original + "\nChanged instruction.\n"
         self.assertNotEqual(changed, original, "mutation target missing; update this test")
         path.write_text(changed, encoding="utf-8")
         self.assert_error("openbot/skills/yb-frontend-reviewer/SKILL.md: shared core differs from Codex")
@@ -114,10 +117,11 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.assert_error("frontmatter name must match")
         self.assert_error("200-character portable limit")
 
-    def test_missing_host_footer(self):
-        path = self.skill() / "SKILL.md"
-        path.write_text(path.read_text(encoding="utf-8").split("\n## Codex integration", 1)[0], encoding="utf-8")
-        self.assert_error("complete Codex integration footer at the end")
+    def test_integration_footer_cannot_come_back(self):
+        for platform, title in [("codex", "Codex"), ("claude-code", "Claude Code"), ("openbot", "OpenBot")]:
+            path = self.skill(platform) / "SKILL.md"
+            path.write_text(path.read_text(encoding="utf-8") + f"\n## {title} integration\n\nText.\n", encoding="utf-8")
+        self.assert_error("host integration footers were removed")
 
     def test_frontmatter_rejects_yaml_nonstrings_and_decoded_controls(self):
         path = self.skill() / "SKILL.md"
@@ -188,6 +192,144 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("yb-frontend-reviewer/agents/openai.yaml", result.stderr)
         self.assertIn("missing readable Codex display metadata", result.stderr)
+
+    # Manifest-driven inventory
+
+    def manifest(self):
+        return json.loads((self.root / "skills.json").read_text(encoding="utf-8"))
+
+    def write_manifest(self, value):
+        (self.root / "skills.json").write_text(json.dumps(value), encoding="utf-8")
+
+    def add_skill(self, name):
+        for platform in validator.PLATFORMS:
+            folder = self.skill(platform, name)
+            shutil.copytree(self.skill(platform, "yb-merge-pr"), folder)
+            for path in [folder / "SKILL.md", folder / "agents/openai.yaml"]:
+                if path.is_file():
+                    path.write_text(path.read_text(encoding="utf-8").replace("yb-merge-pr", name), encoding="utf-8")
+
+    def test_manifest_adds_a_skill_without_a_code_change(self):
+        self.add_skill("yb-incident-responder")
+        self.assert_error("unexpected entry")
+        value = self.manifest()
+        value["skills"]["yb-incident-responder"] = {}
+        self.write_manifest(value)
+        self.assertEqual(validator.validate(self.root), [])
+
+    def test_manifest_problems_are_reported_not_raised(self):
+        original = self.manifest()
+        (self.root / "skills.json").write_text("{", encoding="utf-8")
+        self.assert_error("skills.json: invalid manifest")
+        (self.root / "skills.json").unlink()
+        self.assert_error("skills.json: required regular file is missing")
+        for value, expected in [
+                ([], "expected a skills object"),
+                ({"skills": {}}, "expected a skills object"),
+                ({**original, "extra": 1}, "unknown manifest key"),
+                ({**original, "skills": {**original["skills"], "Bad_Name": {}}}, "invalid skill name"),
+                ({**original, "skills": {**original["skills"], "yb-merge-pr": {"typo": True}}}, "unknown entry key"),
+                ({**original, "four_cases_documents": ["../outside.md"]}, "repository-relative")]:
+            with self.subTest(expected=expected):
+                self.write_manifest(value)
+                self.assert_error(expected)
+
+    # Official Claude Code frontmatter fields
+
+    def add_frontmatter(self, line, platform="claude-code", name="yb-merge-pr"):
+        path = self.skill(platform, name) / "SKILL.md"
+        original = path.read_text(encoding="utf-8")
+        path.write_text(original.replace("---\n", f"---\n{line}\n", 1), encoding="utf-8")
+        return path, original
+
+    def test_official_claude_fields_are_accepted(self):
+        for line in ["disable-model-invocation: true", "user-invocable: false", "effort: high",
+                     "shell: bash", 'when_to_use: "When landing a PR"', "arguments: number",
+                     "paths: src/", 'disallowed-tools: "Write, Edit"', "license: MIT"]:
+            self.add_frontmatter(line)
+        self.assertEqual(validator.validate(self.root), [])
+
+    def test_official_field_types_are_enforced(self):
+        for line, expected in [
+                ('disable-model-invocation: "true"', "disable-model-invocation must be an unquoted true or false"),
+                ("disable-model-invocation: yes", "disable-model-invocation must be an unquoted true or false"),
+                ("user-invocable: maybe", "user-invocable must be an unquoted true or false"),
+                ("effort: extreme", "effort must be one of"),
+                ("shell: zsh", "shell must be one of"),
+                ("compatibility: " + "x" * 501, "compatibility exceeds 500 characters")]:
+            with self.subTest(line=line):
+                path, original = self.add_frontmatter(line)
+                self.assert_error(expected)
+                path.write_text(original, encoding="utf-8")
+
+    def test_claude_only_fields_and_policy_fields_stay_rejected(self):
+        for platform in ("codex", "openbot"):
+            path, original = self.add_frontmatter('disable-model-invocation: "true"', platform)
+            self.assert_error(f"allowed {platform} fields")
+            path.write_text(original, encoding="utf-8")
+        for line in ["model: opus", "allowed-tools: Bash", "made-up-field: x"]:
+            with self.subTest(line=line):
+                path, original = self.add_frontmatter(line)
+                self.assert_error("allowed claude-code fields")
+                path.write_text(original, encoding="utf-8")
+
+    # Canonical four-state sentence
+
+    def test_four_cases_sentence_must_be_verbatim_in_each_edition(self):
+        for name in ("yb-code-reviewer", "yb-qa-engineer", "yb-software-engineer", "yb-solution-architect"):
+            with self.subTest(name=name):
+                originals = {}
+                for platform in validator.PLATFORMS:
+                    path = self.skill(platform, name) / "SKILL.md"
+                    originals[path] = path.read_text(encoding="utf-8")
+                    self.assertIn(validator.FOUR_CASES, originals[path])
+                    path.write_text(originals[path].replace("**two at once**", "**two at a time**"), encoding="utf-8")
+                self.assert_error(f"{name}/SKILL.md: missing the canonical four-case sentence")
+                for path, text in originals.items():
+                    path.write_text(text, encoding="utf-8")
+
+    def test_four_cases_sentence_must_be_verbatim_in_listed_documents(self):
+        (self.root / "START-HERE.md").write_text("Check two at once.\n", encoding="utf-8")
+        self.assert_error("START-HERE.md: missing the canonical four-case sentence")
+
+    # Skill scripts
+
+    def add_script(self, relative, text="print(1)\n", name="yb-web-design-system", platforms=None):
+        for platform in platforms or validator.PLATFORMS:
+            path = self.skill(platform, name) / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def test_python_and_shell_scripts_are_allowed_in_any_skill(self):
+        self.add_script("scripts/contrast.py")
+        self.add_script("scripts/sweep-web.sh", "#!/bin/sh\n")
+        self.add_script("scripts/check.py", name="yb-merge-pr")
+        self.add_script("scripts/__pycache__/contrast.cpython-312.pyc", "cache", platforms=["codex"])
+        self.assertEqual(validator.validate(self.root), [])
+
+    def test_other_script_payloads_are_rejected(self):
+        for relative, expected in [("scripts/run.js", "unexpected skill payload"),
+                                   ("scripts/data.md", "unexpected skill payload"),
+                                   ("scripts/nested/a.py", "unexpected skill directory")]:
+            with self.subTest(relative=relative):
+                self.add_script(relative)
+                self.assert_error(expected)
+                shutil.rmtree(self.skill("codex", "yb-web-design-system") / "scripts")
+                shutil.rmtree(self.skill("claude-code", "yb-web-design-system") / "scripts")
+                shutil.rmtree(self.skill("openbot", "yb-web-design-system") / "scripts")
+
+    def test_scripts_must_match_across_editions(self):
+        self.add_script("scripts/sweep-web.sh", "#!/bin/sh\n")
+        self.add_script("scripts/sweep-web.sh", "#!/bin/sh\nexit 1\n", platforms=["openbot"])
+        self.assert_error("sweep-web.sh: script differs or is missing between platforms")
+        (self.skill("openbot", "yb-web-design-system") / "scripts/sweep-web.sh").unlink()
+        self.assert_error("sweep-web.sh: script differs or is missing between platforms")
+
+    def test_shared_contrast_copies_must_be_equal(self):
+        self.add_script("scripts/contrast.py", "A = 1\n")
+        self.assertEqual(validator.validate(self.root), [])
+        self.add_script("scripts/contrast.py", "A = 2\n", name="yb-mobile-design-system")
+        self.assert_error("copies of scripts/contrast.py must be identical")
 
 
 if __name__ == "__main__":

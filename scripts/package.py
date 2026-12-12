@@ -1,5 +1,6 @@
 """Validate and package portable editions into dist/ or an explicit output directory."""
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -21,6 +22,7 @@ def main(argv=None):
         parser.error('output directory must be outside packaged source trees')
     subprocess.run([sys.executable, str(ROOT / 'scripts/validate.py')], check=True)
     output.mkdir(parents=True, exist_ok=True)
+    count = len(json.loads((ROOT / 'skills.json').read_text(encoding='utf-8'))['skills'])
     for platform in ('codex', 'claude-code'):
         source = ROOT / platform
         prefix = Path(f'{platform}-engineering-skills')
@@ -67,8 +69,8 @@ def main(argv=None):
         with zipfile.ZipFile(target) as bundle:
             if bundle.testzip() is not None:
                 raise RuntimeError(f'Corrupt archive: {target}')
-            if sum(p.endswith('/SKILL.md') for p in bundle.namelist()) != 12:
-                raise RuntimeError(f'Expected twelve skills in {target}')
+            if sum(p.endswith('/SKILL.md') for p in bundle.namelist()) != count:
+                raise RuntimeError(f'Expected {count} skills in {target}')
         print(f'Created {target} ({target.stat().st_size:,} bytes)')
 
 

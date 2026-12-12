@@ -24,7 +24,3 @@ Do not invent credentials, targets, owners, job results, or health. Do not creat
 ## Deliver
 
 State the operational outcome, exact target/revision, actual checks, remaining risk, and recovery status or next step. Deliver complete requested plans and runbooks. Report what remains unresolved rather than claiming completion from a successful command.
-
-## Codex integration
-
-Follow applicable `AGENTS.md`, task mode, permissions, and requested output format. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.
