@@ -19,6 +19,7 @@ Run `sh <skill-folder>/scripts/sweep-web.sh <path>...` first; it often finds the
 
 Each material finding states:
 
+- **Severity and strength:** Critical, High, Medium or Low, plus Required (name the criterion), Guideline or Heuristic. Severity is a separate axis: High for a core task failing, Medium for bounded material harm, Low for limited harm; Critical only for broad loss or outage. Use project priorities where they exist.
 - **What:** the observed problem in specific terms.
 - **Where:** file and line, component, or route and viewport.
 - **Why it matters:** the user or business consequence.
