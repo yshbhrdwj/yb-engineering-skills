@@ -2,7 +2,7 @@
 # Static sweep for design review. Every hit is a candidate to confirm, not a finding.
 # Usage: sh sweep-mobile.sh <rn|flutter|swiftui|compose> <path>... [--only NAME] [--all]
 # Shows 3 hits per pattern; --all shows every hit, --only filters by pattern name.
-# Exit 0: sweep ran. Exit 2: bad input.
+# Exit 0: sweep ran. Exit 2: bad input, or the search cannot run.
 
 usage() {
   echo "usage: sweep-mobile.sh <rn|flutter|swiftui|compose> <path>... [--only NAME] [--all]" >&2
@@ -62,20 +62,35 @@ search() {
     "$@"
 }
 
+# A grep without these options (BusyBox, for example) must fail loudly, not report zero hits.
+search -q -e . --include='*.tsx' -- /dev/null
+probe=$?
+[ "$probe" -le 1 ] || { echo "sweep-mobile.sh: the installed grep cannot run this sweep (exit $probe); run the checks by hand or use GNU grep" >&2; exit 2; }
+
+# sweep NAME ARGS...: run one search and report it; a grep error stops the sweep.
+sweep() {
+  name=$1
+  shift
+  hits=$(search "$@")
+  status=$?
+  [ "$status" -le 1 ] || { echo "sweep-mobile.sh: search failed for \"$name\" (grep exit $status)" >&2; exit 2; }
+  report "$name" "$hits"
+}
+
 case $stack in
   rn)
     check() {
       name=$1
       pattern=$2
       shift 2
-      report "$name" "$(search --include='*.tsx' --include='*.ts' --include='*.jsx' --include='*.js' -e "$pattern" -- "$@")"
+      sweep "$name" --include='*.tsx' --include='*.ts' --include='*.jsx' --include='*.js' -e "$pattern" -- "$@"
     }
     check "Raw color" "#[0-9A-Fa-f]{3,8}['\"]|rgba?\(" "$@"
     check "Raw type, space, shape" "(fontSize|lineHeight|letterSpacing|fontWeight|padding[A-Za-z]*|margin[A-Za-z]*|gap|borderRadius):[[:space:]]*[0-9'\"]" "$@"
     check "Fixed size" "(height|maxHeight|width):[[:space:]]*[0-9]" "$@"
     check "Scaling caps" "allowFontScaling=\{false\}|maxFontSizeMultiplier" "$@"
     check "Truncation" "numberOfLines=" "$@"
-    report "Theme pinning" "$(search --include='*.tsx' --include='*.ts' --include='*.jsx' --include='*.js' --include=app.json --include=app.config.json -e "[Cc]olors?\.light|setColorScheme|userInterfaceStyle['\"]?[[:space:]]*:[[:space:]]*['\"](light|dark)" -- "$@")"
+    sweep "Theme pinning" --include='*.tsx' --include='*.ts' --include='*.jsx' --include='*.js' --include=app.json --include=app.config.json -e "[Cc]olors?\.light|setColorScheme|userInterfaceStyle['\"]?[[:space:]]*:[[:space:]]*['\"](light|dark)" -- "$@"
     check "Controls" "<(Pressable|Touchable[A-Za-z]*)|onPress=" "$@"
     check "Stateful roles" "(accessibilityRole|role)=\{?['\"](checkbox|switch|radio|tab|togglebutton)['\"]" "$@"
     check "Selection" "selected|isActive|focused" "$@"
@@ -96,7 +111,7 @@ case $stack in
       name=$1
       pattern=$2
       shift 2
-      report "$name" "$(search --include='*.dart' -e "$pattern" -- "$@")"
+      sweep "$name" --include='*.dart' -e "$pattern" -- "$@"
     }
     check "Raw color" "Color\(0x|Colors\.[a-z]" "$@"
     check "Raw type size" "fontSize:" "$@"
@@ -117,7 +132,7 @@ case $stack in
       name=$1
       pattern=$2
       shift 2
-      report "$name" "$(search --include='*.swift' -e "$pattern" -- "$@")"
+      sweep "$name" --include='*.swift' -e "$pattern" -- "$@"
     }
     check "Raw color" "Color\(red:|Color\(hex|UIColor\(red:" "$@"
     check "Raw type size" "\.system\(size:" "$@"
@@ -138,7 +153,7 @@ case $stack in
       name=$1
       pattern=$2
       shift 2
-      report "$name" "$(search --include='*.kt' -e "$pattern" -- "$@")"
+      sweep "$name" --include='*.kt' -e "$pattern" -- "$@"
     }
     check "Raw color" "Color\(0x" "$@"
     check "Raw type size" "fontSize[[:space:]]*=" "$@"

@@ -15,7 +15,7 @@ All checked 12 December 2026. Verify against the installed SDK before relying on
 | Android: apps targeting API 35 are edge-to-edge by default on Android 15 | https://developer.android.com/about/versions/15/behavior-changes-15 |
 | Android: apps targeting API 36 cannot opt out of edge-to-edge on Android 16; predictive back animations on by default; orientation and resizability limits ignored on displays 600 dp and wider | https://developer.android.com/about/versions/16/behavior-changes-16 |
 | Google Play: new apps and updates target API 36 since 31 August 2026 (Wear OS and Automotive: 35; some other form factors differ) | https://developer.android.com/google/play/requirements/target-sdk |
-| Expo SDK 58 (14 October 2026): React Native 0.88, built for iOS 27, which requires the UIKit scene-based life cycle | https://expo.dev/changelog/sdk-58 |
+| Expo SDK 58 (15 October 2026): React Native 0.88, built for iOS 27, which requires the UIKit scene-based life cycle | https://expo.dev/changelog/sdk-58 |
 
 ## Apple
 
