@@ -15,6 +15,11 @@ from urllib.parse import urlsplit
 TIMEOUT = 15
 SHA = re.compile(r"[0-9a-fA-F]{40}")
 REPOSITORY = re.compile(r"(?:(?P<host>[a-zA-Z0-9.-]+)/)?(?P<owner>[A-Za-z0-9_.-]+)/(?P<name>[A-Za-z0-9_.-]+)")
+TEAM = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_-]+")
+PULL_MERGE_PATH = re.compile(r"(?:^|/)pulls/[^/]+/merge(?![\w-])")
+MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge")
+API_VALUE_FLAGS = {"--method", "--header", "--raw-field", "--field", "--jq", "--template",
+                   "--preview", "--hostname", "--input", "--cache"}
 QUERY = """query($owner:String!,$name:String!,$number:Int!) {
  repository(owner:$owner,name:$name) { pullRequest(number:$number) {
  number state isDraft headRefOid mergeable mergeStateStatus author { __typename login }
@@ -34,6 +39,23 @@ def command_tokens(command):
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     return list(lexer)
+
+
+def reject_api_merge(args):
+    """Block `gh api` calls that merge a PR; only `gh pr merge` is verified."""
+    endpoint, index = "", 0
+    while index < len(args):
+        token = args[index]
+        if token in API_VALUE_FLAGS or re.fullmatch(r"-i*[XHfFqtp]", token):
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            endpoint = token
+            break
+    graphql = endpoint.rstrip("/").endswith("graphql")
+    if PULL_MERGE_PATH.search(endpoint) or (graphql and any(MERGE_MUTATION.search(x) for x in args)):
+        raise Block("direct API merges are not guarded; use gh pr merge")
 
 
 def gh_merge(tokens):
@@ -107,6 +129,9 @@ def gh_merge(tokens):
             i += 1
         else:
             break
+    if i < len(remaining) and remaining[i] == "api":
+        reject_api_merge(remaining[i + 1:])
+        return False
     if i < len(remaining) and remaining[i] == "pr":
         j = i + 1
         while j < len(remaining):
@@ -352,7 +377,18 @@ def parse_command(command, environment):
     return target, repo, pin.lower(), env
 
 
-def run_gh(args, cwd, env, *, allow_no_checks=False):
+def json_pages(text):
+    """Decode the back-to-back JSON documents printed by `gh api --paginate`."""
+    decoder, pages, index, text = json.JSONDecoder(), [], 0, text.strip()
+    while index < len(text):
+        page, index = decoder.raw_decode(text, index)
+        pages.append(page)
+        while index < len(text) and text[index].isspace():
+            index += 1
+    return pages
+
+
+def run_gh(args, cwd, env, *, allow_no_checks=False, paginated=False):
     try:
         result = subprocess.run(["gh", *args], cwd=cwd, env=env, text=True,
                                 capture_output=True, timeout=TIMEOUT, check=False)
@@ -364,7 +400,7 @@ def run_gh(args, cwd, env, *, allow_no_checks=False):
             return []
         raise Block("GitHub evidence lookup failed; check gh authentication, target and network")
     try:
-        return json.loads(result.stdout)
+        return json_pages(result.stdout) if paginated else json.loads(result.stdout)
     except (ValueError, TypeError) as exc:
         raise Block("GitHub returned incomplete or invalid evidence") from exc
 
@@ -404,10 +440,29 @@ def config_for(cwd):
         raise Block("configure trusted_reviewers in .claude/yb-hooks.json before merging") from exc
     if not isinstance(config, dict):
         raise Block("hook configuration must be a JSON object")
-    reviewers = config.get("trusted_reviewers")
-    if not isinstance(reviewers, list) or not reviewers or any(not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\[bot\])?", x) for x in reviewers):
+    reviewers, teams = config.get("trusted_reviewers", []), config.get("trusted_teams", [])
+    if not isinstance(reviewers, list) or any(not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\[bot\])?", x) for x in reviewers):
         raise Block("trusted_reviewers must list exact approved GitHub account logins")
-    return {x.casefold() for x in reviewers}
+    if not isinstance(teams, list) or any(not isinstance(x, str) or not TEAM.fullmatch(x) for x in teams):
+        raise Block('trusted_teams must list teams as "org/team-slug"')
+    if not reviewers and not teams:
+        raise Block("trusted_reviewers or trusted_teams must name at least one approver")
+    return {x.casefold() for x in reviewers}, list(dict.fromkeys(x.casefold() for x in teams))
+
+
+def team_members(teams, host, cwd, env):
+    """Logins of the human members of each trusted team, read once per hook run."""
+    members = set()
+    for team in teams:
+        org, slug = team.split("/")
+        pages = run_gh(["api", "--hostname", host, "--paginate",
+                        f"orgs/{org}/teams/{slug}/members?per_page=100"], cwd, env, paginated=True)
+        if not pages or any(not isinstance(page, list) or any(not isinstance(x, dict) for x in page)
+                            for page in pages):
+            raise Block(f"GitHub returned incomplete members for team {team}")
+        members.update(actor_identity({"__typename": "User", "login": x.get("login")})
+                       for page in pages for x in page if x.get("type") == "User")
+    return members
 
 
 def actor_identity(actor):
@@ -498,7 +553,7 @@ def gate(payload, environment=None):
     cwd = payload.get("cwd")
     if not cwd or not Path(cwd).is_dir():
         raise Block("a valid working directory is required")
-    trusted = config_for(cwd)
+    trusted, teams = config_for(cwd)
     default_host = env.get("GH_HOST", "github.com")
     if not re.fullmatch(r"[A-Za-z0-9.-]+", default_host):
         raise Block("GH_HOST must be a hostname")
@@ -532,7 +587,7 @@ def gate(payload, environment=None):
     pr = (response.get("data", {}).get("repository") or {}).get("pullRequest")
     if not isinstance(pr, dict) or pr.get("number") != number:
         raise Block("GitHub returned a different or missing PR")
-    validate_evidence(pr, trusted, pin)
+    validate_evidence(pr, trusted | team_members(teams, host, cwd, env), pin)
     checks = run_gh(["pr", "checks", str(number), "--repo", full_repo, "--required", "--json", "name,state,bucket"], cwd, env, allow_no_checks=True)
     if not isinstance(checks, list) or any(x.get("bucket") not in {"pass", "skipping"} for x in checks):
         raise Block("required CI checks must pass before merging")
