@@ -6,17 +6,14 @@ that write files are not detected.
 """
 from __future__ import annotations
 
+import fnmatch
+import glob
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
-
-sys.dont_write_bytecode = True  # Importing the sibling must not litter the hook folder.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from yb_merge_gate import strip_quoted_heredocs, strip_shell_comments  # noqa: E402
 
 AGENTS = {"yb-reviewer", "yb-ui-reviewer"}
 # Longest first, so that ">>" is not read as two ">".
@@ -25,20 +22,29 @@ OPERATORS = ("&>>", "<<<", "<<-", "&&", "||", ";;", "|&", ">>", ">|", ">&", "&>"
 WRITE_REDIRECTS = {">", ">>", ">|", ">&", "&>", "&>>", "<>"}
 READ_REDIRECTS = {"<", "<<", "<<-", "<<<", "<&"}
 KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "done", "fi", "esac", "!", "{", "}", "coproc"}
+RESERVED = {"[[", "]]", "{", "if", "then", "elif", "else", "while", "until", "do"}
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 # Wrapper name -> options that consume the next word.
 WRAPPERS = {
     "builtin": (), "command": (), "exec": ("-a",), "nohup": (), "time": (), "setsid": (),
     "stdbuf": ("-i", "-o", "-e"), "nice": ("-n",), "env": ("-u", "-C", "--unset", "--chdir"),
     "sudo": ("-u", "-g", "-h", "-p", "-C", "-T", "-r", "-t"), "timeout": ("-s", "-k", "--signal", "--kill-after"),
-    "xargs": ("-I", "-n", "-P", "-L", "-s", "-E", "-d", "-a"),
+    "xargs": ("-I", "-J", "-R", "-S", "-n", "-P", "-L", "-s", "-E", "-d", "-a"),
 }
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+STDIN_PATHS = (["/dev/stdin"], ["/dev/fd/0"])
+HEREDOC = re.compile(r"""<<(-?)[ \t]*((?:\\.|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\`])+)""")
+# Any way of giving TMPDIR a new value, after which "$TMPDIR" is no longer the folder this hook knows.
+REASSIGNS_TMPDIR = re.compile(
+    r"(?<![$\w{])TMPDIR(?:\[[^]]*\])?\+?=|\$\{TMPDIR:?=|"
+    r"\b(?:unset|read|for|export|declare|typeset|local|readonly|mapfile|readarray|getopts|printf[ \t]+-v)\b"
+    r"[^;&|\n]*?(?<![$\w{])TMPDIR\b")
+REMOTE_URL = re.compile(r"[\w+.-]+://|[\w.-]+@[\w.-]+:")
 GIT_READ = {
     "annotate", "blame", "cat-file", "check-attr", "check-ignore", "cherry", "count-objects", "describe",
-    "diff", "diff-files", "diff-index", "diff-tree", "fetch", "for-each-ref", "grep", "help", "log",
+    "diff", "diff-files", "diff-index", "diff-tree", "for-each-ref", "grep", "help", "log",
     "ls-files", "ls-remote", "ls-tree", "merge-base", "name-rev", "range-diff", "rev-list", "rev-parse",
-    "shortlog", "show", "show-ref", "status", "var", "version", "whatchanged",
+    "shortlog", "show", "show-branch", "show-ref", "status", "var", "version", "whatchanged",
 }
 GIT_SUBCOMMANDS = {  # Reading forms of commands that can also write.
     "notes": {"", "list", "show"}, "reflog": {"", "show"}, "remote": {"", "show", "get-url"},
@@ -70,6 +76,137 @@ def closing(command, index):
     raise Block("cannot read an unterminated substitution")
 
 
+def ansi_end(command, index):
+    """Index of the quote that closes the $'...' starting at index; a backslash escapes inside it."""
+    index += 2
+    while index < len(command):
+        if command[index] == "'":
+            return index
+        index += 2 if command[index] == "\\" else 1
+    raise Block("cannot read an unterminated quote")
+
+
+def arithmetic(command, index):
+    """End of the (( )) that starts at index, or None when it is two nested subshells."""
+    end = closing(command, index + 1)
+    return end if closing(command, index + 2) == end - 1 else None
+
+
+def body_substitutions(body):
+    """Commands run while the shell expands an unquoted heredoc. Quotes are literal there."""
+    found, index = [], 0
+    while index < len(body):
+        if body[index] == "\\":
+            index += 2
+            continue
+        if body[index] == "`":
+            end = body.find("`", index + 1)
+            if end < 0:
+                raise Block("cannot read an unterminated substitution")
+            found.append(body[index + 1:end])
+            index = end + 1
+            continue
+        if body.startswith("$((", index) and arithmetic(body, index + 1):
+            end = arithmetic(body, index + 1)
+            found.extend(body_substitutions(body[index + 3:end - 1]))
+            index = end + 1
+            continue
+        if body.startswith("$(", index):
+            end = closing(body, index + 2)
+            found.append(body[index + 2:end])
+            index = end + 1
+            continue
+        index += 1
+    return found
+
+
+def preprocess(command):
+    """Drop comments and heredoc bodies; return the rest and the commands those bodies run."""
+    output, found, pending, stack = [], [], [], [""]
+    index, word_start = 0, True
+    while index < len(command):
+        char, inside = command[index], stack[-1]
+        if inside == "'":
+            if char == "'":
+                stack.pop()
+        elif char == "\\":
+            output.append(command[index:index + 2])
+            if command[index + 1:index + 2] != "\n":
+                word_start = False
+            index += 2
+            continue
+        elif (command.startswith("$((", index) and arithmetic(command, index + 1)) or (
+                inside != '"' and word_start and command.startswith("((", index) and arithmetic(command, index)):
+            end = arithmetic(command, index + (char == "$"))
+            output.append(command[index:end + 1])  # "<<" inside is a shift, not a heredoc.
+            index, word_start = end + 1, False
+            continue
+        elif inside != '"' and command.startswith("$'", index):
+            end = ansi_end(command, index)
+            output.append(command[index:end + 1])
+            index, word_start = end + 1, False
+            continue
+        elif char == "`":
+            if inside == "`":
+                stack.pop()
+            else:
+                stack.append("`")
+            word_start = True
+        elif command.startswith("$(", index):
+            output.append("$(")
+            stack.append("(")
+            index, word_start = index + 2, True
+            continue
+        elif inside == '"':
+            if char == '"':
+                stack.pop()
+        elif char in "'\"":
+            stack.append(char)
+            word_start = False
+        elif char == "#" and word_start:
+            end = command.find("\n", index)
+            index = len(command) if end < 0 else end
+            continue
+        elif command.startswith("<<<", index):
+            output.append("<<<")
+            index, word_start = index + 3, True
+            continue
+        elif command.startswith("<<", index) and HEREDOC.match(command, index):
+            match = HEREDOC.match(command, index)
+            delimiter = re.sub(r"""\\(.)|['"]""", lambda part: part[1] or "", match[2])
+            pending.append((delimiter, bool(match[1]), bool(re.search(r"""['"\\]""", match[2]))))
+            output.append("</dev/null")  # The body goes, so the marker goes: a later pass must not look for it.
+            index, word_start = match.end(), False
+            continue
+        elif char == "\n" and pending:
+            output.append(char)
+            index += 1
+            for delimiter, strip_tabs, quoted in pending:
+                body = []
+                while True:
+                    if index >= len(command):
+                        raise Block("cannot read an unterminated heredoc")
+                    end = command.find("\n", index)
+                    end = len(command) if end < 0 else end
+                    line, index = command[index:end], end + 1
+                    if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                        break
+                    body.append(line)
+                if not quoted:
+                    found.extend(body_substitutions("\n".join(body)))
+            pending, word_start = [], True
+            continue
+        else:
+            if char == "(":
+                stack.append("(")
+            elif char == ")" and inside == "(":
+                stack.pop()
+            word_start = char.isspace() or char in ";&|()<>"
+        output.append(char)
+        index += 1
+    return "".join(output), found
+
+
 def lex(command):
     """Return (tokens, substitutions). A token is (is_operator, text)."""
     tokens, substitutions = [], []
@@ -78,6 +215,8 @@ def lex(command):
     def flush():
         nonlocal word, quoted
         if word is not None:
+            if quoted and word in RESERVED:
+                word = "'" + word  # Quoted, these are ordinary words: a command name, not syntax.
             tokens.append((False, word))
         word, quoted = None, False
 
@@ -105,8 +244,13 @@ def lex(command):
             substitutions.append(command[index + 1:end])
             word, index = (word or "") + "$?", end + 1
             continue
-        if command.startswith("$((", index):
-            end = closing(command, index + 2)
+        if quote is None and command.startswith("$'", index):
+            end = ansi_end(command, index)
+            text = command[index + 2:end].encode("latin-1", "backslashreplace").decode("unicode_escape")
+            word, quoted, index = (word or "") + text, True, end + 1
+            continue
+        if command.startswith("$((", index) and arithmetic(command, index + 1):
+            end = arithmetic(command, index + 1)
             substitutions.extend(lex(command[index + 3:end - 1])[1])
             word, index = (word or "") + "$?", end + 1
             continue
@@ -124,6 +268,11 @@ def lex(command):
             continue
         if char in "'\"":
             quote, quoted, word, index = char, True, word or "", index + 1
+            continue
+        if word is None and command.startswith("((", index) and arithmetic(command, index):
+            end = arithmetic(command, index)
+            substitutions.extend(lex(command[index + 2:end - 1])[1])
+            word, index = "$?", end + 1
             continue
         if char in " \t\r":
             flush()
@@ -148,6 +297,19 @@ def within(path, root):
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def braces(word):
+    """Expand {a,b} as the shell would; a {1..9} range becomes a wildcard."""
+    word = re.sub(r"\{-?\w+\.\.-?\w+(?:\.\.-?\d+)?\}", "*", word)
+    words = [word]
+    for _ in range(64):
+        match = next((found for found in (re.search(r"\{([^{}]*,[^{}]*)\}", item) for item in words) if found), None)
+        if not match:
+            return words
+        item = words.pop(words.index(match.string))
+        words += [item[:match.start()] + part + item[match.end():] for part in match[1].split(",")]
+    raise Block("brace expansion is too large to check")
+
+
 class Guard:
     def __init__(self, cwd, environment):
         self.cwd = os.path.realpath(cwd)
@@ -166,6 +328,21 @@ class Guard:
             target = re.sub(r"\$(?:\{TMPDIR\}|TMPDIR(?![A-Za-z0-9_]))", lambda _: self.tmpdir, target)
         if "$" in target or target.startswith("~"):
             return False
+        return all(self.expanded(word, root_itself) for word in braces(target))
+
+    def expanded(self, target, root_itself):
+        wildcard = re.search(r"[*?\[]", target)
+        if not wildcard:
+            return self.contained(target, root_itself)
+        # A wildcard can reach anything under the folder written before it, so that folder must pass.
+        cut = target.rfind("/", 0, wildcard.start()) + 1
+        for part in target[cut:].split("/"):
+            if part == ".." or (part.startswith(".") and fnmatch.fnmatchcase("..", part)):
+                return False
+        matches = glob.glob(os.path.join(glob.escape(self.cwd), target))  # Links among them count too.
+        return all(self.contained(path, root_itself) for path in [target[:cut] or ".", *matches])
+
+    def contained(self, target, root_itself):
         path = os.path.realpath(os.path.join(self.cwd, target))
         if any(within(path, root) or within(root, path) for root in self.protected):
             return False
@@ -176,7 +353,7 @@ class Guard:
             raise Block(f"{action} is blocked: no explicit temporary target")
         for target in targets:
             # Removing a whole temporary folder would take other work with it.
-            removal = action in {"rm", "rmdir", "mv", "shred", "unlink"}
+            removal = action in {"rm", "rmdir", "mv", "shred", "unlink", "find -delete"}
             if target not in {"/dev/null", "/dev/stdout", "/dev/stderr"} and not self.scratch(
                     target, root_itself=not removal):
                 raise Block(f"{action} on {target!r} is blocked")
@@ -184,12 +361,19 @@ class Guard:
     def command(self, command, depth=0):
         if depth > 8:
             raise Block("command nesting is too deep to check")
-        tokens, substitutions = lex(strip_shell_comments(strip_quoted_heredocs(command)))
-        for inner in substitutions:
+        if not depth and REASSIGNS_TMPDIR.search(command):
+            self.tmpdir = ""
+        command, from_heredocs = preprocess(command)
+        tokens, substitutions = lex(command)
+        for inner in substitutions + from_heredocs:
             self.command(inner, depth + 1)
-        words, redirect = [], None
+        words, redirect, testing = [], None, False
         for operator, text in [*tokens, (True, ";")]:
-            if redirect:
+            if testing:  # Inside [[ ]], "<" and ">" compare strings.
+                testing = operator or text != "]]"
+            elif not redirect and not operator and text == "[[" and all(word in KEYWORDS for word in words):
+                testing = True
+            elif redirect:
                 if operator:
                     if text in "()":  # Unreadable targets such as zsh globs.
                         raise Block("redirection to an unreadable target is blocked")
@@ -203,10 +387,15 @@ class Guard:
                 words = []
             else:
                 words.append(text)
+        if testing:
+            raise Block("cannot read an unterminated [[ test")
 
     def program(self, words, depth):
         words = list(words)
         while words:
+            if words[0] == "function":
+                del words[:2]  # "function NAME"; the body follows.
+                continue
             if words[0] in KEYWORDS or ASSIGNMENT.match(words[0]):
                 words.pop(0)
                 continue
@@ -225,7 +414,7 @@ class Guard:
                     value = option[2:] if option.startswith("-S") else option.partition("=")[2]
                     self.command(" ".join(([value] if value else []) + words), depth + 1)
                     return
-                replaces = replaces or option.startswith("-I")
+                replaces = replaces or option.startswith(("-I", "-J"))
                 if option in WRAPPERS[name] and words:
                     words.pop(0)
             if name == "timeout" and words:
@@ -245,8 +434,13 @@ class Guard:
                     script = [value for value in args[position + 1:] if not value.startswith("-")]
                     self.command(script[0] if script else "", depth + 1)
                     return
-            if "-s" in flags or (not operands and not {"--version", "--help"} & set(flags)):
+            from_input = "-s" in flags or operands[:1] in STDIN_PATHS
+            if from_input or (not operands and not {"--version", "--help"} & set(flags)):
                 raise Block(f"{name} reading commands from input is blocked")
+        elif name in {"source", "."} and operands[:1] in STDIN_PATHS:
+            raise Block(f"{name} reading commands from input is blocked")
+        elif name == "tar":
+            self.tar(args)
         elif name in {"rm", "rmdir", "unlink", "shred", "mv"}:
             targets = operands + [arg.partition("=")[2] for arg in flags if arg.startswith("--target-directory=")]
             self.require(name, targets)
@@ -270,7 +464,7 @@ class Guard:
             if targets:
                 self.require(name, targets)
         elif name in {"sed", "perl"}:
-            cluster = r"-[nErsuz]*i" if name == "sed" else r"-[acnplswWtT0]*i"
+            cluster = r"-[nErsuz]*[iI]" if name == "sed" else r"-[acnplswWtT0]*i"
             in_place = any(flag.startswith("--in-place") or re.match(cluster, flag) for flag in flags)
             if in_place:
                 values = {args[position + 1] for position, arg in enumerate(args[:-1])
@@ -284,10 +478,30 @@ class Guard:
             self.find(args, depth)
         elif name == "git":
             self.git(args)
-        elif name == "gh" and "pr" in operands:
-            action = operands[operands.index("pr") + 1:][:1]
-            if action and action[0] in {"checkout", "merge"}:
-                raise Block(f"gh pr {action[0]} is blocked")
+        elif name == "gh":
+            self.gh(args)
+
+    def gh(self, args):
+        words = [arg for position, arg in enumerate(args)
+                 if not arg.startswith("-") and (not position or args[position - 1] not in {"-R", "--repo"})]
+        if words[:1] == ["co"]:  # gh's built-in alias for "pr checkout".
+            raise Block("gh co is blocked")
+        action = words[words.index("pr") + 1:][:1] if "pr" in words else []
+        if action and action[0] in {"checkout", "merge"}:
+            raise Block(f"gh pr {action[0]} is blocked")
+
+    def tar(self, args):
+        """Extraction must name a temporary folder."""
+        modes = [arg for arg in args if re.fullmatch(r"-[A-Za-z]*x[A-Za-z]*|--extract|--get", arg)]
+        if args and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", args[0]):
+            modes.append(args[0])
+        if not modes or {"-O", "--to-stdout"} & set(args):
+            return
+        targets = [args[position + 1] for position, arg in enumerate(args[:-1])
+                   if re.fullmatch(r"-[A-Za-z]*C|--directory", arg)]
+        targets += [arg.partition("=")[2] for arg in args if arg.startswith("--directory=")]
+        targets += [arg[2:] for arg in args if arg.startswith("-C") and len(arg) > 2]
+        self.require("tar extraction", targets)
 
     def find(self, args, depth):
         roots = []
@@ -339,7 +553,24 @@ class Guard:
         operands = [arg for arg in rest if not arg.startswith("-")]
         if subcommand in GIT_READ:
             return
-        if subcommand in GIT_SUBCOMMANDS:
+        if subcommand == "fetch":  # A forced or "source:destination" fetch moves local branches.
+            forced = any(arg == "--force" or re.fullmatch(r"-[A-Za-z0-9]*f[A-Za-z0-9]*", arg) for arg in rest)
+            if not forced and not any(arg.startswith("+") or (":" in arg and not REMOTE_URL.match(arg))
+                                      for arg in operands):
+                return
+        elif subcommand == "apply":
+            if flags & {"--check", "--stat", "--numstat", "--summary"} and not flags & {
+                    "--apply", "--build-fake-ancestor"}:
+                return
+        elif subcommand == "archive" and "--exec" not in flags:
+            for position, arg in enumerate(rest):
+                if arg.startswith("-o"):
+                    self.require("git archive -o", [arg[2:]] if arg[2:] else rest[position + 1:position + 2])
+            return
+        elif subcommand == "symbolic-ref":
+            if not flags & {"-d", "--delete", "-m"} and len(operands) == 1:
+                return
+        elif subcommand in GIT_SUBCOMMANDS:
             if (operands[:1] or [""])[0] in GIT_SUBCOMMANDS[subcommand] and not (subcommand == "stash" and not operands):
                 return
         elif subcommand == "branch":

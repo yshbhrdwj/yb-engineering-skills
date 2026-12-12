@@ -34,6 +34,32 @@ BLOCKED = (
     "sudo -u root rm app.py", "env -S 'rm app.py'", "if true; then rm app.py; fi", "true\nrm app.py",
     "diff <(rm app.py) other", "echo 'unterminated",
     'rm -rf "$TMPDIR"', "rm -rf /tmp", "gh -R o/r pr merge 7", "echo rm app.py | sh", "bash <<'EOF'\nrm app.py\nEOF",
+    # in-place, function bodies and xargs replacement
+    "sed -I '' s/keep/gone/ victim", "sed -I.bak s/a/b/ app.py", "function f { rm victim; }; f",
+    "function f() { rm victim; }; f", "echo victim | xargs -J % rm %",
+    # a reassigned TMPDIR is not the temporary folder
+    'TMPDIR=.; echo x > $TMPDIR/victim', 'export TMPDIR=$PWD && rm $TMPDIR/victim',
+    'for TMPDIR in .; do rm "$TMPDIR/victim"; done', 'unset TMPDIR; rm -rf "$TMPDIR/src"',
+    'read TMPDIR <<< .; rm "$TMPDIR/victim"', 'TMPDIR=.; y=$(echo x > "$TMPDIR/victim")',
+    "env TMPDIR=. sh -c 'echo x > $TMPDIR/victim'",
+    # gh and fetch forms that move branches
+    "gh pr -R o/r checkout 7", "gh pr --repo o/r checkout 7", "gh pr --repo=o/r merge 7", "gh co 7",
+    "git fetch . +HEAD:refs/heads/other", "git fetch . HEAD:refs/heads/other", "git fetch -f origin",
+    "git fetch --force origin",
+    # writing forms next to the newly allowed reading forms
+    "git archive -o app.py HEAD", "git archive --output=app.py HEAD", "git archive HEAD | tar -x",
+    "tar xf a.tar -C src", "git apply p.diff", "git apply --check --apply p.diff",
+    "git symbolic-ref HEAD refs/heads/x", "git symbolic-ref -d HEAD",
+    "cat <<EOF\n$(rm app.py)\nEOF", "cat <<EOF\n`rm app.py`\nEOF", "cat <<EOF\nx\nEOF\nrm app.py",
+    "cat <<EOF > app.py\nx\nEOF", "[[ -f a ]] > app.py", "(( 1 )) > app.py", "[[ $(rm app.py) ]]",
+    "(( $(rm app.py) ))", "'[['; rm app.py; ']]'", "[[ a ]]; rm app.py", "((rm app.py) )",
+    "bash /dev/stdin <<EOF\nrm app.py\nEOF", "source /dev/stdin <<'EOF'\nrm app.py\nEOF",
+    "echo x # it's\nrm app.py", "cat <<'EOF'\nit's\nEOF\n# '\nrm app.py\n# '",
+    # wildcards that could leave the temporary folder
+    "rm -rf /tmp/*", 'rm -rf "$TMPDIR"/*', "rm -rf /tmp/yb/.*/src", "rm -rf /tmp/yb/{../..,a}/src",
+    "find /tmp -delete",
+    # ANSI quoting and quoted keywords must not hide the command that follows
+    "echo $'\\''; rm app.py #'", "$'\\x72m' app.py", "'if' [[ ; rm app.py; ]]",
 )
 
 ALLOWED = (
@@ -51,6 +77,17 @@ ALLOWED = (
     "perl -MList::Util=sum -e 'print 1'", 'sed -i s/a/b/ "$TMPDIR/review/app.py"',
     'perl -pi -e s/a/b/ "$TMPDIR/review/app.py"', 'ls src | xargs -I {} cp {} "$TMPDIR/review"',
     'cp -r src "$TMPDIR"', "gh -R o/r pr view 7",
+    "[[ b > a ]]", "[[ -f x && b < a ]] && echo y", "if (( $(wc -l < f) > 500 )); then echo big; fi",
+    "for ((i=0; i<3; i++)); do echo $i; done", "echo $((1<<2))",
+    "cat <<EOF\n> quoted line\nit's\nEOF", "python3 - <<EOF\nif 2 > 1: print(1)\nEOF",
+    "cat <<\\EOF\nrm x > y\nEOF", "cat <<-EOF\n\tit's > here\n\tEOF\necho done",
+    'echo "$(cat <<EOF\nit\'s\nEOF\n)"',
+    "mkdir -p /tmp/yb && git archive HEAD | tar -x -C /tmp/yb", 'git archive -o "$TMPDIR/a.tar" HEAD',
+    "git apply --check p.diff", "git apply --stat p.diff", "git show-branch", "git symbolic-ref --short HEAD",
+    "git symbolic-ref HEAD", "git fetch --depth 1 https://example.invalid/r.git", "git fetch origin main",
+    'echo "$TMPDIR" && grep -r TMPDIR src', "TMPDIR=/elsewhere pytest -q", "gh pr -R o/r view 7",
+    "echo $'it\\'s > x'",
+    'rm -rf "$TMPDIR"/review/*', "rm -f /tmp/yb-review/*.log", 'rm "$TMPDIR"/review/{a,b}',
 )
 
 
@@ -102,6 +139,28 @@ class ReviewerBashHookTests(unittest.TestCase):
         inner = self.repo / "sub"
         inner.mkdir()
         self.assertEqual(self.run_hook("echo x > ../app.py", cwd=inner).returncode, 2)
+
+    def test_wildcards_cannot_remove_a_protected_repository_in_a_temporary_folder(self):
+        parent = self.scratch / "x"
+        repo = parent / "repo"
+        repo.mkdir(parents=True)
+        (repo / "app.py").write_text("keep\n")
+        subprocess.run(["git", "init", "-q", str(repo)], env=self.env, check=True)
+        for command in (
+            f"rm -rf {parent}/*", f"rm -rf {parent}/rep?", f"rm -rf {parent}/[r]epo", f"rm -rf {parent}/{{repo,y}}",
+            'rm -rf "$TMPDIR"/x/*', f"rm {parent}/*/app.py", f"echo x > {parent}/re*/app.py",
+            f"truncate -s 0 {parent}/*/app.py", f"find {parent}/* -delete", f"mv {parent}/* {self.scratch}/gone",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_hook(command, cwd=repo).returncode, 2)
+        self.assertEqual(self.run_hook(f"rm -rf {self.scratch}/other/*", cwd=repo).returncode, 0)
+
+    def test_wildcards_cannot_follow_a_link_into_the_repository(self):
+        (self.repo / "app.py").write_text("keep\n")
+        (self.scratch / "link").symlink_to(self.repo)
+        for command in (f"rm {self.scratch}/li*/app.py", f"echo x > {self.scratch}/l?nk/app.py"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_hook(command).returncode, 2)
 
     def test_no_bytecode_is_written_next_to_the_hook(self):
         before = set((ROOT / "claude-code/hooks").rglob("*.pyc"))
