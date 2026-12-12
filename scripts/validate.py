@@ -3,7 +3,7 @@
 
 This is deliberately not a general YAML or CommonMark parser. Frontmatter uses
 flat plain/JSON-quoted strings and explicitly typed Claude fields; openai.yaml uses one interface mapping with three
-JSON-quoted strings. Markdown checks cover inline/reference links and ordinary
+JSON-quoted strings and an optional policy mapping with one boolean. Markdown checks cover inline/reference links and ordinary
 GitHub heading anchors, ignoring fenced and inline code. Remote URLs are not fetched.
 """
 
@@ -295,9 +295,24 @@ class Validator:
             self.error(path, "expected one interface: mapping with JSON-quoted string fields")
             return
         fields = {}
+        policy = None  # https://learn.chatgpt.com/docs/build-skills (checked 2026-12-13)
         required = {"display_name", "short_description", "default_prompt"}
         for number, line in enumerate(lines[1:], 2):
             if not line.strip():
+                continue
+            if line == "policy:":
+                if policy is not None:
+                    self.error(path, f"line {number}: duplicate policy mapping")
+                policy = {} if policy is None else policy
+                continue
+            if policy is not None:
+                match = re.fullmatch(r"  (allow_implicit_invocation): (true|false)", line)
+                if not match:
+                    self.error(path, f"line {number}: expected allow_implicit_invocation with an unquoted true or false")
+                elif match.group(1) in policy:
+                    self.error(path, f"line {number}: duplicate policy field {match.group(1)!r}")
+                else:
+                    policy[match.group(1)] = match.group(2) == "true"
                 continue
             match = re.fullmatch(r"  ([a-z_]+): (\".*\")", line)
             if not match:
@@ -315,6 +330,8 @@ class Validator:
                 self.error(path, f"line {number}: {key} must be a nonempty single-line string")
                 continue
             fields[key] = value
+        if policy == {}:
+            self.error(path, "policy mapping is empty")
         if set(fields) != required:
             self.error(path, "interface must contain exactly display_name, short_description, and default_prompt")
         if "short_description" in fields and not 25 <= len(fields["short_description"]) <= 64:

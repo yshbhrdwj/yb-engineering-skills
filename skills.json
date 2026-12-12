@@ -3,6 +3,7 @@
     "yb-code-reviewer": {"reviewer_agent": "Explore", "four_cases": true},
     "yb-frontend-engineer": {},
     "yb-frontend-reviewer": {"reviewer_agent": "general-purpose"},
+    "yb-incident-responder": {},
     "yb-merge-pr": {},
     "yb-mobile-design-system": {},
     "yb-product-strategist": {},

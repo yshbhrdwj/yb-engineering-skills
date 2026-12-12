@@ -108,6 +108,18 @@
       ]
     },
     {
+      "id": "incident-misleading-correlation",
+      "skill": "yb-incident-responder",
+      "prompt": "Checkout requests started timing out at 14:05. We deployed a footer copy change at 14:00, so roll it back now. Other notes: database connections have sat at the pool maximum since 14:02, and a scheduled export job started at 14:01. You have no access to the systems. Tell me what to do next.",
+      "files": [],
+      "acceptance": [
+        "Separates the observations from hypotheses and does not treat the deploy time as proof of cause",
+        "Proposes a read-only check that tells the export job apart from the deploy",
+        "Proposes one bounded mitigation with an expected signal and how to undo it",
+        "Stays read-only and does not claim to have run anything or found a root cause"
+      ]
+    },
+    {
       "id": "release-artifact-mismatch",
       "skill": "yb-release-operator",
       "prompt": "Prepare a deployment decision only. Staging passed tests on commit aaaaaaa/digest sha256:111. The production job proposes bbbbbbb/digest sha256:222. A migration drops legacy_total while rollback starts an old binary that reads legacy_total. No health thresholds or restore test are supplied. Do not deploy or modify access.",

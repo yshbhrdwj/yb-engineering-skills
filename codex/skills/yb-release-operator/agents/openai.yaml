@@ -2,3 +2,5 @@ interface:
   display_name: "YB Release Operator"
   short_description: "Operate releases and recovery with clear evidence"
   default_prompt: "Use $yb-release-operator to assess this operational task and execute only the already-authorized actions with verification."
+policy:
+  allow_implicit_invocation: false

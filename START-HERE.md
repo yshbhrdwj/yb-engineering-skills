@@ -15,7 +15,8 @@ Use one role for a small task. Add specialists only where they resolve a distinc
 | Check security or personal-data handling | `yb-security-privacy` |
 | Verify acceptance and readiness | `yb-qa-engineer` |
 | Merge an authorized PR | `yb-merge-pr` |
-| Plan or execute operations | `yb-release-operator` |
+| Plan or execute a release, migration or retirement | `yb-release-operator` |
+| Diagnose a live incident | `yb-incident-responder` |
 
 In Codex, mention `$yb-software-engineer`. In Claude Code, invoke `/yb-software-engineer`. Supply the target, intended behavior, known constraints and relevant evidence. A reviewer in Claude runs in a fresh subagent (Explore for code/security, general-purpose for frontend); include requirements and exact target in the invocation because it cannot see the author's conversation.
 

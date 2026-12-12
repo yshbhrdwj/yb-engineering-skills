@@ -31,7 +31,7 @@ class PackageTests(unittest.TestCase):
                 self.assertIn('outside packaged source trees', result.stderr)
                 self.assertFalse(output.exists())
 
-    def test_bundles_include_twelve_skills_and_working_hook_installer(self):
+    def test_bundles_include_thirteen_skills_and_working_hook_installer(self):
         with tempfile.TemporaryDirectory(prefix='yb-bundle-') as temporary:
             base = Path(temporary).resolve()
             output = base / 'archives'
@@ -44,7 +44,7 @@ class PackageTests(unittest.TestCase):
             for platform in ('codex', 'claude-code'):
                 with zipfile.ZipFile(output / f'{platform}-engineering-skills.zip') as bundle:
                     self.assertIsNone(bundle.testzip())
-                    self.assertEqual(sum(x.endswith('/SKILL.md') for x in bundle.namelist()), 12)
+                    self.assertEqual(sum(x.endswith('/SKILL.md') for x in bundle.namelist()), 13)
                     bundle.extractall(base)
                 extracted = base / f'{platform}-engineering-skills'
                 self.assertTrue((extracted / 'evals/cases.json').is_file())
@@ -71,10 +71,10 @@ class PackageTests(unittest.TestCase):
             root = base / 'repo'
             shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns('.git', '.claude', 'dist', '__pycache__'))
             manifest = json.loads((root / 'skills.json').read_text(encoding='utf-8'))
-            manifest['skills']['yb-incident-responder'] = {}
+            manifest['skills']['yb-example-added-skill'] = {}
             (root / 'skills.json').write_text(json.dumps(manifest), encoding='utf-8')
             for platform in ('codex', 'claude-code', 'openbot'):
-                folder = root / platform / 'skills/yb-incident-responder'
+                folder = root / platform / 'skills/yb-example-added-skill'
                 shutil.copytree(root / platform / 'skills/yb-merge-pr', folder)
                 for path in (folder / 'SKILL.md', folder / 'agents/openai.yaml'):
                     if path.is_file():
