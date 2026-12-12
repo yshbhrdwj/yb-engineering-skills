@@ -28,9 +28,9 @@ class WebSweepTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def run_script(self, *arguments):
+    def run_script(self, *arguments, env=None):
         return subprocess.run(["sh", str(SCRIPT), *arguments],
-                              cwd=self.project, capture_output=True, text=True)
+                              cwd=self.project, capture_output=True, text=True, env=env)
 
     def counts(self, *arguments):
         result = self.run_script(*(arguments or (".",)))
@@ -101,6 +101,40 @@ class WebSweepTests(unittest.TestCase):
         self.assertNotIn("Raw color", short.stdout)
         full = self.run_script("a.css", "--only", "viewport", "--all")
         self.assertEqual(full.stdout.count("100vh"), 25)
+
+    def test_grep_error_fails_the_sweep(self):
+        self.write("src/a.css", "a { color: #abc }\n")
+        bin_dir = Path(self.temporary.name) / "bin"
+        bin_dir.mkdir()
+        grep = bin_dir / "grep"
+        grep.write_text(
+            "#!/bin/sh\n"
+            "for argument do\n"
+            "  if [ \"$argument\" = \"$FAILING_GREP_OPTION\" ]; then\n"
+            "    echo 'simulated grep failure' >&2\n"
+            "    exit 2\n"
+            "  fi\n"
+            "done\n"
+            "exec \"$REAL_GREP\" \"$@\"\n",
+            encoding="utf-8",
+        )
+        grep.chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.defpath}{os.pathsep}{os.environ.get('PATH', '')}",
+                   REAL_GREP=shutil.which("grep"))
+        # A grep without the sweep's own options (BusyBox) is caught before any count is printed.
+        with self.subTest(stage="options"):
+            result = self.run_script(".", env=dict(env, FAILING_GREP_OPTION="--exclude-dir=node_modules"))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("simulated grep failure", result.stderr)
+            self.assertIn("cannot run this sweep", result.stderr)
+            self.assertEqual(result.stdout, "")
+        # A grep that fails during one check stops the sweep instead of reporting a zero count.
+        with self.subTest(stage="check"):
+            result = self.run_script(".", env=dict(env, FAILING_GREP_OPTION="--exclude=*.min.*"))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("simulated grep failure", result.stderr)
+            self.assertIn("Raw color", result.stderr)
+            self.assertNotIn("== Raw color:", result.stdout)
 
     def test_bad_input_is_an_error(self):
         for arguments in ((), ("missing",), (".", "--only"), (".", "--nope")):

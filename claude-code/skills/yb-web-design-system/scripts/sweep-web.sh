@@ -3,7 +3,7 @@
 # Usage: sh sweep-web.sh <path>... [--only NAME] [--all]
 # Shows 3 hits per pattern; --all shows every hit, --only filters by pattern name.
 # Matches one line at a time: an attribute split across lines is missed.
-# Exit 0: sweep ran. Exit 2: bad input.
+# Exit 0: sweep ran. Exit 2: bad input, or the search cannot run.
 
 usage() {
   echo "usage: sweep-web.sh <path>... [--only NAME] [--all]" >&2
@@ -34,15 +34,8 @@ while [ "$count" -gt 0 ]; do
 done
 [ $# -gt 0 ] || usage
 
-# check NAME PATTERN PATH...: count line, then the hits.
-check() {
-  name=$1
-  pattern=$2
-  shift 2
-  if [ -n "$only" ]; then
-    printf '%s' "$name" | grep -qiF -e "$only" || return 0
-  fi
-  hits=$(grep -rnHE \
+search() {
+  grep -rnHE \
     --include='*.css' --include='*.scss' --include='*.sass' --include='*.less' \
     --include='*.html' --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' \
     --include='*.vue' --include='*.svelte' --include='*.astro' --exclude='*.min.*' \
@@ -50,7 +43,25 @@ check() {
     --exclude-dir=out --exclude-dir=coverage --exclude-dir=vendor --exclude-dir=.next \
     --exclude-dir=.nuxt --exclude-dir=.svelte-kit --exclude-dir='dist-*' \
     --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages --exclude-dir=target \
-    -e "$pattern" -- "$@")
+    "$@"
+}
+
+# A grep without these options (BusyBox, for example) must fail loudly, not report zero hits.
+grep -q --include='*.html' --exclude-dir=node_modules -e . -- /dev/null
+probe=$?
+[ "$probe" -le 1 ] || { echo "sweep-web.sh: the installed grep cannot run this sweep (exit $probe); run the checks by hand or use GNU grep" >&2; exit 2; }
+
+# check NAME PATTERN PATH...: count line, then the hits; a grep error stops the sweep.
+check() {
+  name=$1
+  pattern=$2
+  shift 2
+  if [ -n "$only" ]; then
+    printf '%s' "$name" | grep -qiF -e "$only" || return 0
+  fi
+  hits=$(search -e "$pattern" -- "$@")
+  status=$?
+  [ "$status" -le 1 ] || { echo "sweep-web.sh: search failed for \"$name\" (grep exit $status)" >&2; exit 2; }
   total=$(printf '%s\n' "$hits" | grep -c .)
   echo "== $name: $total"
   [ "$total" -eq 0 ] && return 0
