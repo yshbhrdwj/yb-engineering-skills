@@ -23,6 +23,9 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         for platform in validator.PLATFORMS:
             shutil.copytree(REPOSITORY / platform / "skills", self.root / platform / "skills", symlinks=True)
+        # Script tests add their own stubs, so shipped skill scripts must not take part.
+        for shipped in self.root.glob("*/skills/*/scripts"):
+            shutil.rmtree(shipped)
         shutil.copy2(REPOSITORY / "skills.json", self.root / "skills.json")
         (self.root / "START-HERE.md").write_text(validator.FOUR_CASES + "\n", encoding="utf-8")
         (self.root / "README.md").write_text(
