@@ -79,6 +79,17 @@ class HookInstallTests(unittest.TestCase):
                            "--trusted-reviewer", "reviewer", "--update", code=1)
         self.assertNotIn("trusted_reviewers", json.loads(path.read_text()))
 
+    def test_reviewer_guard_is_installed_once_as_a_bash_hook(self):
+        for extra in ((), ("--update",)):
+            self.run_installer("--user", "--home", str(self.home), "--trusted-reviewer", "trusted", *extra)
+        folder = self.home / ".claude/hooks"
+        self.assertTrue((folder / "yb_reviewer_bash.py").is_file())
+        groups = self.settings()["hooks"]["PreToolUse"]
+        scripts = [Path(hook["args"][0]).name for group in groups for hook in group["hooks"]]
+        self.assertEqual(sorted(scripts), ["yb_merge_gate.py", "yb_reviewer_bash.py"])
+        self.assertTrue(all(group["matcher"] == "Bash" for group in groups))
+        self.assertEqual(len(self.settings()["hooks"]["Stop"]), 1)
+
     def test_identical_reinstall_is_no_op(self):
         self.run_installer("--user", "--home", str(self.home), "--trusted-reviewer", "trusted[bot]")
         path = self.home / ".claude/settings.json"
@@ -168,16 +179,18 @@ class HookInstallTests(unittest.TestCase):
         path.write_text(json.dumps(settings))
         self.run_installer("--user", "--home", str(self.home), "--update")
         hooks = self.settings()["hooks"]["PreToolUse"]
-        self.assertEqual(len(hooks), 1)
-        self.assertNotIn("/old/python", hooks[0]["hooks"][0]["command"])
+        self.assertEqual(len(hooks), 2)  # merge gate and reviewer guard, no leftover
+        for group in hooks:
+            self.assertNotIn("/old/python", group["hooks"][0]["command"])
         # An exec-form entry from an older Python installation is also ours.
         settings = self.settings()
         settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = "/old/python3.10"
         path.write_text(json.dumps(settings))
         self.run_installer("--user", "--home", str(self.home), "--update")
         hooks = self.settings()["hooks"]["PreToolUse"]
-        self.assertEqual(len(hooks), 1)
-        self.assertEqual(hooks[0]["hooks"][0]["command"], sys.executable)
+        self.assertEqual(len(hooks), 2)
+        for group in hooks:
+            self.assertEqual(group["hooks"][0]["command"], sys.executable)
         self.assertEqual(hooks[0]["hooks"][0]["args"], [str(self.home / ".claude/hooks/yb_merge_gate.py")])
 
     def test_project_install_does_not_touch_home(self):

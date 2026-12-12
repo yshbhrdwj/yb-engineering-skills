@@ -15,7 +15,10 @@ import subprocess
 import sys
 import tempfile
 
-FILES = ("yb_merge_gate.py", "yb_stop_check.py")
+# Event, script and timeout in seconds. PreToolUse entries match the Bash tool.
+HOOKS = (("PreToolUse", "yb_merge_gate.py", 120), ("PreToolUse", "yb_reviewer_bash.py", 30),
+         ("Stop", "yb_stop_check.py", 330))
+FILES = tuple(name for _, name, _ in HOOKS)
 LEGACY = ("yb-merge-gate.sh", "yb-stop-check.sh")
 
 
@@ -124,13 +127,13 @@ def updated_settings(original, folder, home):
                                       and owned(hook.get("command"), folder, home, hook.get("args")))]
             if group["hooks"]:
                 kept.append(group)
-        file = FILES[0] if event == "PreToolUse" else FILES[1]
-        group = {"hooks": [{"type": "command", "command": hook_python(),
-                             "args": [str(folder / file)], "onFailure": "block",
-                             "timeout": 120 if event == "PreToolUse" else 330}]}
-        if event == "PreToolUse":
-            group["matcher"] = "Bash"
-        kept.append(group)
+        for file, timeout in ((name, seconds) for target, name, seconds in HOOKS if target == event):
+            group = {"hooks": [{"type": "command", "command": hook_python(),
+                                 "args": [str(folder / file)], "onFailure": "block",
+                                 "timeout": timeout}]}
+            if event == "PreToolUse":
+                group["matcher"] = "Bash"
+            kept.append(group)
         hooks[event] = kept
     return result
 

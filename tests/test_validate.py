@@ -27,6 +27,7 @@ class ValidateRepositoryTests(unittest.TestCase):
         for shipped in self.root.glob("*/skills/*/scripts"):
             shutil.rmtree(shipped)
         shutil.copy2(REPOSITORY / "skills.json", self.root / "skills.json")
+        shutil.copytree(REPOSITORY / "claude-code" / "agents", self.root / "claude-code" / "agents")
         (self.root / "START-HERE.md").write_text(validator.FOUR_CASES + "\n", encoding="utf-8")
         (self.root / "README.md").write_text(
             "# Test repository\n\n[Skill](codex/skills/yb-frontend-reviewer/SKILL.md)\n",
@@ -84,7 +85,7 @@ class ValidateRepositoryTests(unittest.TestCase):
         path = self.skill("claude-code", "yb-code-reviewer") / "SKILL.md"
         original = path.read_text(encoding="utf-8")
         for before, after in [("context: fork", "context: inline"),
-                              ("agent: Explore", "agent: general-purpose"),
+                              ("agent: yb-reviewer", "agent: general-purpose"),
                               ("background: false", "background: true"),
                               ("background: false", 'background: "false"')]:
             with self.subTest(after=after):
@@ -93,8 +94,8 @@ class ValidateRepositoryTests(unittest.TestCase):
 
     def test_frontend_reviewer_keeps_browser_capable_fork_without_permission_grants(self):
         path = self.skill("claude-code") / "SKILL.md"
-        path.write_text(path.read_text(encoding="utf-8").replace("agent: general-purpose", "agent: Explore", 1), encoding="utf-8")
-        self.assert_error("agent: general-purpose")
+        path.write_text(path.read_text(encoding="utf-8").replace("agent: yb-ui-reviewer", "agent: Explore", 1), encoding="utf-8")
+        self.assert_error("agent: yb-ui-reviewer")
 
     def test_discovery_descriptions_cannot_drift_between_hosts(self):
         path = self.skill("claude-code") / "SKILL.md"
@@ -294,6 +295,30 @@ class ValidateRepositoryTests(unittest.TestCase):
     def test_four_cases_sentence_must_be_verbatim_in_listed_documents(self):
         (self.root / "START-HERE.md").write_text("Check two at once.\n", encoding="utf-8")
         self.assert_error("START-HERE.md: missing the canonical four-case sentence")
+
+    # Reviewer agents
+    def edit_agent(self, name, old, new):
+        path = self.root / "claude-code" / "agents" / f"{name}.md"
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text, "mutation target missing; update this test")
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def test_reviewer_agent_file_must_exist_and_match_its_name(self):
+        self.edit_agent("yb-reviewer", "name: yb-reviewer", "name: other")
+        self.assert_error("agent name must match the file")
+        (self.root / "claude-code/agents/yb-reviewer.md").unlink()
+        self.assert_error("missing reviewer agent definition")
+
+    def test_reviewer_agents_cannot_regain_edit_tools(self):
+        for name, old, new in (("yb-reviewer", "tools: Read, ", "tools: Edit, Read, "),
+                               ("yb-reviewer", "tools: Read, Grep, Glob, Bash, WebFetch, WebSearch\n", ""),
+                               ("yb-ui-reviewer", "Edit, Write, NotebookEdit, Agent", "Edit, Agent")):
+            with self.subTest(name=name, new=new):
+                path = self.root / "claude-code" / "agents" / f"{name}.md"
+                original = path.read_text(encoding="utf-8")
+                self.edit_agent(name, old, new)
+                self.assert_error("reviewer agents must not have Edit, Write or NotebookEdit")
+                path.write_text(original, encoding="utf-8")
 
     # Skill scripts
 

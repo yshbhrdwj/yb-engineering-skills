@@ -3,7 +3,7 @@ name: yb-code-reviewer
 description: "Review diffs or files for consequential correctness, concurrency, performance, and design defects. Use for code review; report concrete triggers and fixes without editing."
 argument-hint: "[PR, branch, commit, paths, or uncommitted changes]"
 context: fork
-agent: Explore
+agent: yb-reviewer
 background: false
 ---
 

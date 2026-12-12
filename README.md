@@ -20,7 +20,7 @@ Twelve focused skills for **Claude Code and Codex**. Small changes take a short 
 | [`yb-merge-pr`](codex/skills/yb-merge-pr/SKILL.md) | Authorized PR merges with review, CI and exact-head checks |
 | [`yb-release-operator`](codex/skills/yb-release-operator/SKILL.md) | Authorized releases, incidents, recovery and maintenance |
 
-Links open the Codex edition. The [Claude Code edition](claude-code/skills) has the same task instructions with native reviewer-fork metadata. The [OpenBot edition](openbot/README.md) has them as spec-only folders that an OpenBot agent adds from a GitHub link. Claude code/security reviews use Explore; frontend review uses a foreground general-purpose fork so available browser tools can be used under normal permissions. No skill pins a model or effort or grants extra permissions; host subagent routing still applies.
+Links open the Codex edition. The [Claude Code edition](claude-code/skills) has the same task instructions with native reviewer-fork metadata. The [OpenBot edition](openbot/README.md) has them as spec-only folders that an OpenBot agent adds from a GitHub link. Claude code and security reviewers run in a fork without Edit/Write; the frontend reviewer keeps browser tools. Shell writes are blocked by the optional [reviewer hook](claude-code/HOOKS.md#reviewer-shell-guard). No skill pins a model or effort or grants extra permissions; host subagent routing still applies.
 
 ## Install and update
 
@@ -39,6 +39,8 @@ Use `py -3` instead of `python3` on Windows if needed. Choose `--target codex` o
 | --- | --- | --- |
 | Codex | `~/.agents/skills/` | `<project>/.agents/skills/` |
 | Claude Code | `~/.claude/skills/` | `<project>/.claude/skills/` |
+
+For Claude Code the installer also adds the two reviewer agents, `yb-reviewer.md` and `yb-ui-reviewer.md`, to `.claude/agents/`.
 
 For an existing installation:
 

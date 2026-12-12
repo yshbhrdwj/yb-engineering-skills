@@ -50,6 +50,27 @@ class InstallTests(unittest.TestCase):
                 self.assertEqual((skill / "SKILL.md").read_text(), f"{target}: {name}\n")
                 self.assertEqual((skill / "references" / "guide.md").read_text(), "Shared guidance\n")
 
+    def test_claude_reviewer_agents_install_without_touching_other_agents(self):
+        source = self.repo / "claude-code" / "agents"
+        source.mkdir()
+        (source / "yb-reviewer.md").write_text("agent v1\n", encoding="utf-8")
+        installed = self.home / ".claude" / "agents"
+        installed.mkdir(parents=True)
+        (installed / "mine.md").write_text("mine\n", encoding="utf-8")
+        if os.name != "nt":
+            (installed / "linked.md").symlink_to(self.root / "elsewhere.md")
+        self.run_installer("--target", "codex")
+        self.assertFalse((installed / "yb-reviewer.md").exists())
+        self.run_installer("--target", "claude-code")
+        self.assertEqual((installed / "yb-reviewer.md").read_text(), "agent v1\n")
+        (installed / "yb-reviewer.md").write_text("local edit\n", encoding="utf-8")
+        self.run_installer("--target", "claude-code", success=False)
+        self.run_installer("--target", "claude-code", "--update")
+        self.assertEqual((installed / "yb-reviewer.md").read_text(), "agent v1\n")
+        backups = list((self.home / ".yb-engineering-skills-backups").rglob("*.md"))
+        self.assertEqual([(p.name, p.read_text()) for p in backups], [("yb-reviewer.md", "local edit\n")])
+        self.assertEqual((installed / "mine.md").read_text(), "mine\n")
+
     def test_single_target_does_not_install_other_platform(self):
         self.run_installer("--target", "claude-code")
         self.assertTrue(self.skill(".claude").is_dir())

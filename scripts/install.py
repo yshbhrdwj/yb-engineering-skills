@@ -65,6 +65,35 @@ class Plan:
     destination: Path
     changed: list
     conflicts: list
+    # The destination also holds the user's own files, so back up only replaced ones.
+    shared: bool = False
+
+
+def compare(files, source, destination):
+    changed, conflicts = [], []
+    for file in files:
+        relative = file.relative_to(source)
+        installed = safe_path(destination / relative)
+        if installed.exists() and not installed.is_file():
+            raise InstallError(f"File/directory conflict: {installed}")
+        if not installed.exists() or file.read_bytes() != installed.read_bytes():
+            changed.append(relative)
+            if installed.exists():
+                conflicts.append(relative)
+    return changed, conflicts
+
+
+def agent_plan(repo, base, target):
+    """Claude Code reviewer agents; skills name them in their `agent:` field."""
+    source = safe_path(repo / target / "agents")
+    if not source.is_dir():
+        return None
+    files = inspect_tree(source)
+    for file in files:
+        if file.parent != source or file.suffix != ".md" or not SKILL_NAME.fullmatch(file.stem):
+            raise InstallError(f"Unexpected file in the agents folder: {file}")
+    destination = safe_path(base / TARGETS[target] / "agents")
+    return Plan(target, source, destination, *compare(files, source, destination), shared=True)
 
 
 def make_plans(repo, base, targets):
@@ -90,17 +119,10 @@ def make_plans(repo, base, targets):
             if destination.exists():
                 inspect_tree(destination)
 
-            changed, conflicts = [], []
-            for file in files:
-                relative = file.relative_to(source)
-                installed = safe_path(destination / relative)
-                if installed.exists() and not installed.is_file():
-                    raise InstallError(f"File/directory conflict: {installed}")
-                if not installed.exists() or file.read_bytes() != installed.read_bytes():
-                    changed.append(relative)
-                    if installed.exists():
-                        conflicts.append(relative)
-            plans.append(Plan(target, source, destination, changed, conflicts))
+            plans.append(Plan(target, source, destination, *compare(files, source, destination)))
+        agents = agent_plan(repo, base, target) if target == "claude-code" else None
+        if agents:
+            plans.append(agents)
     return plans
 
 
@@ -153,10 +175,15 @@ def install(repo, base, targets, *, update=False, dry_run=False, migrate=False):
     if backup_root:
         backup_root.mkdir(parents=True, exist_ok=False)
         for plan in conflicts:
-            inspect_tree(plan.destination)
             backup = backup_root / plan.target / plan.source.name
             backup.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(plan.destination, backup)
+            if plan.shared:
+                backup.mkdir()
+                for relative in plan.conflicts:
+                    shutil.copy2(safe_path(plan.destination / relative), backup / relative)
+            else:
+                inspect_tree(plan.destination)
+                shutil.copytree(plan.destination, backup)
         if migrate:
             for target, path in retired:
                 backup = backup_root / target / path.name

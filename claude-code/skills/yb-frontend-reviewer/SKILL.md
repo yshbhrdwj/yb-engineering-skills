@@ -3,7 +3,7 @@ name: yb-frontend-reviewer
 description: "Independently review web and mobile interfaces for UX, visual, accessibility, responsive, and native-interaction defects. Use for UI review; separate rendered, device, and code-only evidence."
 argument-hint: "[routes, components, PR, or paths]"
 context: fork
-agent: general-purpose
+agent: yb-ui-reviewer
 background: false
 ---
 
