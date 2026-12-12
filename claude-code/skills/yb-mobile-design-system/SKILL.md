@@ -48,7 +48,7 @@ Every review or audit does all three steps, scaled to the mode:
 
 Weak: "Cards have inconsistent spacing." Strong: "`ActivityCard` pads 12 and `GoalCard` 16 for the same hierarchy, breaking the alignment rhythm. Move both to `inset.card`; retest at the largest text size." *(source; Heuristic)* Merge findings with a shared cause; no defects is a valid result.
 
-Strength labels: **Required** (a named criterion actually fails, such as WCAG 1.4.3 at 2.8:1), **Guideline** (platform guidance such as 44 pt targets), **Heuristic**, and **Taste** (never a defect).
+Strength labels: **Required** (a named criterion actually fails, such as WCAG 1.4.3 at 2.8:1), **Guideline** (platform guidance such as 44 pt targets), **Heuristic**, and **Taste** (never a defect). Severity is a separate axis: High for a core task failing, Medium for bounded material harm, Low for limited harm; Critical only for broad loss or outage. Use project priorities where they exist.
 
 ## Common thresholds
 
