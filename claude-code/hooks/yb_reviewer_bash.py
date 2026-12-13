@@ -363,7 +363,10 @@ class Guard:
         path = os.path.realpath(os.path.join(self.cwd, target))
         if any(within(path, root) or within(root, path) for root in self.protected):
             return False
-        return any(within(path, root) and (root_itself or path != root) for root in self.scratch_roots)
+        # Removing a temporary folder, or one above it, empties it even when it sits inside another one.
+        if not root_itself and any(within(root, path) for root in self.scratch_roots):
+            return False
+        return any(within(path, root) for root in self.scratch_roots)
 
     def require(self, action, targets):
         if not targets:
