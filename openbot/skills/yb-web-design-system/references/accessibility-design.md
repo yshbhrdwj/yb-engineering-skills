@@ -17,7 +17,7 @@ Use native elements first: `button`, `a href`, `input` with `label`, `select`, `
 ## Contrast
 
 - Requirement: text 4.5:1, large text (at least 18pt, or 14pt bold, roughly 24px and 18.66px) 3:1 (1.4.3); user-interface component boundaries, states, and meaningful graphics 3:1 against adjacent colors (1.4.11). Logos and incidental or disabled text are exempt from 1.4.3.
-- Method: compute from actual color values (formula in color-surfaces) for every state and mode; report the pair and ratio, or state that it was not computed.
+- Method: run `scripts/contrast.py` ([usage](color-surfaces.md#contrast-methods)) for each pair in every state and mode; paste its output, or state that it was not computed.
 
 ## Target size and pointer input
 

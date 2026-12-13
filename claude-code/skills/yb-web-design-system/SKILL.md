@@ -37,13 +37,13 @@ Where things live (an index, not a loading list):
 | Type, space, color, surfaces | [typography](references/typography.md), [layout-responsive](references/layout-responsive.md), [color-surfaces](references/color-surfaces.md) |
 | Component or behavior | [components](references/components.md), [interaction-motion](references/interaction-motion.md), [accessibility-design](references/accessibility-design.md) |
 | Product context, stack cost | [website-vs-webapp](references/website-vs-webapp.md), [industry-playbooks](references/industry-playbooks.md), [frameworks-feasibility](references/frameworks-feasibility.md) |
-| Process, handoff, sources | [audit-redesign](references/audit-redesign.md), [integration-handoffs](references/integration-handoffs.md), [source-registry](references/source-registry.md) |
+| Process, handoff, sources | [audit-redesign](references/audit-redesign.md), [integration-handoffs](references/integration-handoffs.md) |
 
-UI/UX Pro Max is optional: search it only when a result would change a decision.
+Do not use UI/UX Pro Max unless the user asks.
 
 ## Evidence
 
-With a browser, inspect the rendered interface, naming route, viewport, and revision, one screenshot per distinct state. Otherwise label visual claims as code-based hypotheses. Compute contrast from actual values or say it was not. Never report unproduced evidence or claim conformance from heuristics or scans.
+With a browser, inspect the rendered interface, naming route, viewport, and revision, one screenshot per distinct state. Otherwise label visual claims as code-based hypotheses. Run `scripts/contrast.py` for each color pair and paste its output, or say contrast was not computed. Never report unproduced evidence or claim conformance from heuristics or scans.
 
 ## Deliver
 

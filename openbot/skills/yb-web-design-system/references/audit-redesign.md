@@ -11,7 +11,7 @@ Use the audit to decide what to change; use the workflow to change it coherently
 5. **Accessibility:** structure, focus, contrast (computed), targets, labels and errors, motion; requirements versus recommendations as in accessibility-design.
 6. **Technical practicality:** what the stack makes cheap or expensive; layout stability; asset cost.
 
-A fast static sweep often finds the root causes: search stylesheets for raw hex values, pixel font sizes, `!important`, one-off `margin` offsets, `outline: none`, `100vh`, fixed widths, and `role="menu"` or click handlers on non-interactive elements. Report counts and locations you actually found.
+Run `sh <skill-folder>/scripts/sweep-web.sh <path>...` first; it often finds the root causes: raw hex colors, pixel type sizes, removed outlines, `100vh`, disabled zoom, click handlers on `div` or `span`, `!important` and `role="menu"`. It prints a count and 3 hits per pattern (`--all` shows every hit) and reads one line at a time. A hit is a candidate to confirm. Search by hand for one-off `margin` offsets and fixed widths, and for every pattern without a POSIX shell. Report counts and locations you actually found.
 
 ## Findings format
 
@@ -36,7 +36,7 @@ Banned feedback: anything that does not say what to change, such as "make it mor
 3. **Explore a few directions.** Two or three genuinely different directions only when direction is unresolved; one well-argued direction when the brief already constrains it. Describe each by intent, type, color, layout, density, and one or two signature details, and show it on the product's real key screen, not on a generic sample. Recommend one with reasons tied to audience and goals.
 4. **Establish authority.** Once a direction is accepted, define tokens (ramps and roles, type scale, spacing, radii, elevation, motion), surfaces, shared component contracts, responsive rules, motion rules, and accessibility requirements. Write them to the project design document (integration-handoffs) and into the stack's token source.
 5. **Apply consistently.** Redesign shared components first, then templates, then pages. Pages change by composing shared parts; page-level overrides need a recorded reason. Never change unrelated behavior: routes, form actions, analytics, data contracts, copy with legal meaning, and URLs stay unless the scope says otherwise.
-6. **Validate.** With a browser, check the key routes at representative widths and states, one screenshot per distinct state, naming route, viewport, and revision. Without one, list the visual checks still required. Compute contrast for new pairs.
+6. **Validate.** With a browser, check the key routes at representative widths and states, one screenshot per distinct state, naming route, viewport, and revision. Without one, list the visual checks still required. Run `scripts/contrast.py` for new pairs.
 7. **Document and persist.** Record accepted decisions, rejected alternatives worth remembering, and open questions in the design document; hand implementation and verification to the other roles.
 
 ## Greenfield versus redesign
