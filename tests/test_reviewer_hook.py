@@ -159,6 +159,18 @@ class ReviewerBashHookTests(unittest.TestCase):
                 self.assertEqual(self.run_hook(command, cwd=repo).returncode, 2)
         self.assertEqual(self.run_hook(f"rm -rf {self.scratch}/other/*", cwd=repo).returncode, 0)
 
+    def test_temporary_folder_nested_in_another_cannot_be_removed_whole(self):
+        outer = tempfile.TemporaryDirectory(prefix="yb-reviewer-", dir="/tmp")
+        self.addCleanup(outer.cleanup)
+        parent = Path(outer.name).resolve()
+        scratch = parent / "scratch"
+        scratch.mkdir()
+        self.env["TMPDIR"] = str(scratch)
+        for command in ('rm -rf "$TMPDIR"', 'rm -rf "$TMPDIR"/*', f"rm -rf {parent}", f"mv {parent} {parent}-old"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_hook(command).returncode, 2)
+        self.assertEqual(self.run_hook('rm -rf "$TMPDIR/review"').returncode, 0)
+
     def test_wildcards_cannot_follow_a_link_into_the_repository(self):
         (self.repo / "app.py").write_text("keep\n")
         (self.scratch / "link").symlink_to(self.repo)
