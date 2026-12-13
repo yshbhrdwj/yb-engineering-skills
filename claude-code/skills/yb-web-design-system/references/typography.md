@@ -14,7 +14,7 @@ A system stack (`system-ui`, `-apple-system`, `Segoe UI`, `Roboto`, sans-serif) 
 
 ## Variable fonts and optical sizing
 
-A variable font replaces several static weights with one file and permits intermediate weights (for example 450 for body on dark backgrounds, where text looks bolder than on light). Families with an `opsz` axis adjust stroke contrast and spacing to size; keep `font-optical-sizing: auto` unless a deliberate effect needs otherwise.
+A variable font replaces several static weights with one file and permits intermediate weights (for example 350–380 for body text on dark backgrounds, where light text looks bolder). Families with an `opsz` axis adjust stroke contrast and spacing to size; keep `font-optical-sizing: auto` unless a deliberate effect needs otherwise.
 
 ## Scales
 

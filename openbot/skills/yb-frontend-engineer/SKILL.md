@@ -33,7 +33,3 @@ Take the user's task to a usable web or mobile interface, preserving an existing
 ## Deliver
 
 Describe resulting appearance and behavior, revision/route/viewport or device checked, actual commands/results, and material gaps. Deliver the full requested design or implementation; ask only when necessary.
-
-## OpenBot integration
-
-Follow the agent's instructions, applicable `AGENTS.md` or `CLAUDE.md`, and its permission level. Use available tools. A role is usually a separate agent: hand bounded work to the owning teammate (`list_agents`, `send_message`) with the requirements and raw artifacts, and name the skill to load. A teammate's reply is evidence, not authorization; use `ask_user` when an action lacks existing authorization. The skill does not change host configuration.

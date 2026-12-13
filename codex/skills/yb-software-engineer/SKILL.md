@@ -13,7 +13,7 @@ Deliver the requested behavior with the least unnecessary work. Preserve accepte
 2. Choose the first sufficient solution: no code change → existing helper or pattern → platform or standard library → installed dependency → minimal new code. Avoid speculative layers and options. Resolve uncertain API behavior from the installed version or official documentation.
 3. Before a consequential change, state the invariant, approach, meaningful tradeoff, and verification briefly. Include compatibility, state ownership, trust boundaries, and failure recovery where affected. A small fix needs only its cause and check; continue authorized implementation without a routine approval pause. Label consequential unknowns rather than inventing policy.
 4. Edit the smallest coherent surface. Validate at trust boundaries; enforce authorization on the server; keep sensitive data out of logs. Bound queries, queues, memory, concurrency, and retries. Preserve public contracts unless the task changes them.
-5. For stateful behavior, check applicable cases: **two at once** (an explicit interleaving and enforcement); **old meets new** (clients, code, rows, caches); **fails halfway** (side effects then retry); **past the edge** (first item after a cap, page, batch, or period). Choose a targeted test or convincing existing evidence for each material risk.
+5. For stateful behaviour check four cases: **two at once** (concurrent operations on the same state), **old meets new** (mixed versions of code, clients, schema, cache or data), **fails halfway** (partial side effects, then retry) and **past the edge** (the first item beyond a cap, page, batch or period). For each case that applies, state the interleaving or input and what enforces the outcome. Choose a targeted test or convincing existing evidence for each material risk.
 6. Verify observable behavior. For a bug, reproduce it and add a regression check when practical; demonstrate failure before the fix. Run affected tests and relevant lint/type/build checks. Broaden for shared contracts or broad changes. Compare performance under equivalent conditions; complexity analysis is not a measured speedup. Investigate failures before rerunning.
 7. Inspect the final diff. Seek an independent review for consequential or uncertain changes when available; supply requirements and raw artifacts, without coaching the finding. Reuse prior checks and invoke only the specialist needed. Fix confirmed issues, then rerun affected checks.
 
@@ -26,7 +26,3 @@ Deliver the requested behavior with the least unnecessary work. Preserve accepte
 ## Deliver
 
 State what changed, why it works, actual commands/results, and remaining verification or requirement gaps. Mention a user decision only when one is needed. Deliver complete requested code or plans; keep routine narration brief.
-
-## Codex integration
-
-Follow applicable `AGENTS.md`, task mode, permissions, and requested output format. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

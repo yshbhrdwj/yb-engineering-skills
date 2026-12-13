@@ -183,6 +183,7 @@ def install(repo, base, home, *, reviewers=None, project_reviewers_only=False, u
     if project_reviewers_only:
         config["project_reviewers_only"] = True
         config.pop("trusted_reviewers", None)
+        config.pop("trusted_teams", None)
     elif not config.get("project_reviewers_only"):
         config.setdefault("trusted_reviewers", [])
     config.setdefault("check_timeout_seconds", 120)

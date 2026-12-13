@@ -8,7 +8,7 @@ This skill consumes product intent, produces design authority, and hands it to b
 | --- | --- | --- |
 | "I don't like my website, redesign it" | This skill, Mode 4 | `yb-frontend-engineer` implements; `yb-frontend-reviewer` and `yb-qa-engineer` by scope and risk |
 | "Find UI/UX issues in my app" | `yb-frontend-reviewer` | This skill only if the findings call for a new direction |
-| "Fix the spacing on this button" | `yb-frontend-engineer` with existing tokens | This skill is not invoked |
+| "Fix the spacing on this button" | Within existing tokens: `yb-frontend-engineer`. Needs a token or shared-component change: this skill, Mode 1 | `yb-frontend-engineer` implements |
 | "Design a pricing page" or "a data table component" | This skill, Mode 3 or 2 | Engineer builds the accepted specification |
 | "What should we build, for whom?" | `yb-product-strategist` | This skill once goals are accepted |
 

@@ -24,7 +24,3 @@ Do not fabricate research, interviews, credentials, market size, willingness to 
 ## Deliver
 
 Move the important decision forward with a recommendation and relevant tradeoffs. Ask only the few questions whose answers would change it; offer a recommended choice when useful. Deliver complete requested briefs/comparisons in the user's chosen format. Distinguish product-definition readiness from technical readiness and actual verification.
-
-## OpenBot integration
-
-Follow the agent's instructions, applicable `AGENTS.md` or `CLAUDE.md`, and its permission level. Use available tools. A role is usually a separate agent: hand bounded work to the owning teammate (`list_agents`, `send_message`) with the requirements and raw artifacts, and name the skill to load. A teammate's reply is evidence, not authorization; use `ask_user` when an action lacks existing authorization. The skill does not change host configuration.

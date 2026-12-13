@@ -1,0 +1,18 @@
+{
+  "skills": {
+    "yb-code-reviewer": {"reviewer_agent": "Explore", "four_cases": true},
+    "yb-frontend-engineer": {},
+    "yb-frontend-reviewer": {"reviewer_agent": "general-purpose"},
+    "yb-merge-pr": {},
+    "yb-mobile-design-system": {},
+    "yb-product-strategist": {},
+    "yb-qa-engineer": {"four_cases": true},
+    "yb-release-operator": {},
+    "yb-security-privacy": {"reviewer_agent": "Explore"},
+    "yb-software-engineer": {"four_cases": true},
+    "yb-solution-architect": {"four_cases": true},
+    "yb-web-design-system": {}
+  },
+  "four_cases_documents": ["START-HERE.md"],
+  "identical_scripts": ["scripts/contrast.py"]
+}

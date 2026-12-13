@@ -23,6 +23,6 @@ Web design routing: "I don't like my website, redesign it" starts with `yb-web-d
 
 For a routine fix, the engineer inspects the affected path and callers, uses the smallest complete solution, and runs targeted checks. Shared state, retries, authorization and migrations warrant a short design and focused independent review. A requested full document remains complete; compact chat reporting does not limit the deliverable.
 
-For changes that keep state, check applicable cases: two operations at once; old code or data meeting new code; failure followed by retry; the first item beyond a limit. A documented shortcut is still reviewed against actual requirements.
+For stateful behaviour check four cases: **two at once** (concurrent operations on the same state), **old meets new** (mixed versions of code, clients, schema, cache or data), **fails halfway** (partial side effects, then retry) and **past the edge** (the first item beyond a cap, page, batch or period). A documented shortcut is still reviewed against actual requirements.
 
 Installation and migration commands are in the [README](README.md). Platform details are in the [Claude Code](claude-code/README.md) and [Codex](codex/README.md) guides. Optional hooks have a [separate setup](claude-code/HOOKS.md).

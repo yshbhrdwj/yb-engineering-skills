@@ -19,27 +19,31 @@ Use for new direction, design systems, redesign, and component design. Building 
 
 | Mode | Typical task | Load | Do not |
 | --- | --- | --- | --- |
-| 1 Micro | One spacing or alignment fix | Affected code, tokens, one component contract | Plan, audit, repeat screenshots |
-| 2 Component | Reusable component | Its contract; type or color file if needed | Load playbooks or redesign workflow |
+| 1 Micro | A spacing or alignment fix that needs a token or shared-component change | Affected code, tokens, the shared component | Plan, audit, repeat screenshots |
+| 2 Component | Reusable component | Its contract; a type or color section if needed | Load playbooks or redesign workflow |
 | 3 Page/flow | Landing page, dashboard, checkout | Design authority, website-vs-webapp, one playbook | Regenerate existing tokens |
 | 4 System | Greenfield or full redesign | Foundations once, audit-redesign, then audit-driven files | Reload foundations per page |
+
+This table is the only loading authority. Reference caps: Mode 1 none unless a token must change; Mode 2 at most 2 sections; Mode 3 at most 3 sections. Loading more needs a stated reason. To read one section, `grep -n '^## '` the file, then Read it with offset and limit.
 
 3. Choose expression from audience, task, content, frequency, brand, and stack, not a default aesthetic. Prefer token or shared-component corrections to page overrides. Name costs a decision imposes without claiming measurements.
 4. Specify affected states, keyboard and focus paths, and responsive behavior; separate conformance requirements from recommendations.
 5. In Modes 3–4, persist accepted decisions to the project design document, labelling proposals.
 
-| Question | Load only as needed |
+Where things live (an index, not a loading list):
+
+| Topic | File |
 | --- | --- |
 | Type, space, color, surfaces | [typography](references/typography.md), [layout-responsive](references/layout-responsive.md), [color-surfaces](references/color-surfaces.md) |
 | Component or behavior | [components](references/components.md), [interaction-motion](references/interaction-motion.md), [accessibility-design](references/accessibility-design.md) |
 | Product context, stack cost | [website-vs-webapp](references/website-vs-webapp.md), [industry-playbooks](references/industry-playbooks.md), [frameworks-feasibility](references/frameworks-feasibility.md) |
-| Process, handoff, sources | [audit-redesign](references/audit-redesign.md), [integration-handoffs](references/integration-handoffs.md), [source-registry](references/source-registry.md) |
+| Process, handoff, sources | [audit-redesign](references/audit-redesign.md), [integration-handoffs](references/integration-handoffs.md) |
 
-UI/UX Pro Max is optional: search it only when a result would change a decision.
+Do not use UI/UX Pro Max unless the user asks.
 
 ## Evidence
 
-With a browser, inspect the rendered interface, naming route, viewport, and revision, one screenshot per distinct state. Otherwise label visual claims as code-based hypotheses. Compute contrast from actual values or say it was not. Never report unproduced evidence or claim conformance from heuristics or scans.
+With a browser, inspect the rendered interface, naming route, viewport, and revision, one screenshot per distinct state. Otherwise label visual claims as code-based hypotheses. Run `scripts/contrast.py` for each color pair and paste its output, or say contrast was not computed. Never report unproduced evidence or claim conformance from heuristics or scans.
 
 ## Deliver
 
@@ -49,7 +53,3 @@ With a browser, inspect the rendered interface, naming route, viewport, and revi
 - System: design authority, component architecture, page/state coverage, implementation plan, validation evidence, limitations.
 
 Write specifications and the design document, not application code; `yb-frontend-engineer` builds.
-
-## Claude Code integration
-
-Follow applicable `CLAUDE.md`, the active planning mode, and permissions. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

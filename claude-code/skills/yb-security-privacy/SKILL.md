@@ -30,7 +30,3 @@ Find realistic paths to harm within the agreed scope. Form an independent assess
 ## Report
 
 Findings first with priority/confidence, verified location, prerequisites, path and impact, current exposure/provenance, smallest fix, and regression check. Use the project's severity scheme or explain severity from impact, reachability, privileges, and blast radius. Distinguish confirmed weaknesses, supported but unverified concerns, and optional hardening. End with scope and gaps. A review does not authorize deployment or establish compliance.
-
-## Claude Code integration
-
-Follow applicable `CLAUDE.md`, the active planning mode, and permissions. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

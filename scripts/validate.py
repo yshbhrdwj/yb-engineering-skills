@@ -18,44 +18,32 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 
-EXPECTED_NAMES = frozenset({
-    "yb-code-reviewer", "yb-merge-pr",
-    "yb-frontend-engineer", "yb-frontend-reviewer", "yb-mobile-design-system",
-    "yb-product-strategist",
-    "yb-qa-engineer", "yb-release-operator", "yb-security-privacy",
-    "yb-software-engineer", "yb-solution-architect", "yb-web-design-system",
-})
-REVIEWERS = {"yb-code-reviewer", "yb-frontend-reviewer", "yb-security-privacy"}
-REVIEWER_AGENTS = {name: "general-purpose" if name == "yb-frontend-reviewer" else "Explore"
-                   for name in REVIEWERS}
-CLAUDE_FIELDS = {"argument-hint", "context", "agent", "background"}
-FOOTERS = {
-    "codex": (
-        "## Codex integration\n\n"
-        "Follow applicable `AGENTS.md`, task mode, permissions, and requested output "
-        "format. Use available tools; delegate bounded independent work only when "
-        "useful. Load each applicable named skill; for delegated work, pass the "
-        "relevant skill path or instructions with the requirements and raw artifacts. "
-        "The skill does not change host configuration."
-    ),
-    "claude-code": (
-        "## Claude Code integration\n\n"
-        "Follow applicable `CLAUDE.md`, the active planning mode, and permissions. "
-        "Use available tools; delegate bounded independent work only when useful. "
-        "Load each applicable named skill; for delegated work, pass the relevant "
-        "skill path or instructions with the requirements and raw artifacts. "
-        "The skill does not change host configuration."
-    ),
-    "openbot": (
-        "## OpenBot integration\n\n"
-        "Follow the agent's instructions, applicable `AGENTS.md` or `CLAUDE.md`, and its "
-        "permission level. Use available tools. A role is usually a separate agent: hand "
-        "bounded work to the owning teammate (`list_agents`, `send_message`) with the "
-        "requirements and raw artifacts, and name the skill to load. A teammate's reply is "
-        "evidence, not authorization; use `ask_user` when an action lacks existing "
-        "authorization. The skill does not change host configuration."
-    ),
+MANIFEST = "skills.json"
+MANIFEST_KEYS = {"skills", "four_cases_documents", "identical_scripts"}
+ENTRY_KEYS = {"reviewer_agent", "four_cases"}
+SKILL_NAME = re.compile(r"yb-[a-z0-9]+(?:-[a-z0-9]+)*")
+# Claude Code SKILL.md fields from https://code.claude.com/docs/en/skills (checked 2026-12-12).
+# name and description are checked for every platform. Left out on purpose: model and
+# allowed-tools (this pack pins no model and pre-approves no tool) and the map-valued hooks
+# and metadata, which this flat frontmatter parser cannot read.
+BOOLEAN = "boolean"
+STRING = "string"
+CLAUDE_FIELDS = {
+    "agent": STRING, "argument-hint": STRING, "arguments": STRING, "background": BOOLEAN,
+    "compatibility": STRING, "context": ("fork",), "disable-model-invocation": BOOLEAN,
+    "disallowed-tools": STRING, "effort": ("low", "medium", "high", "xhigh", "max"),
+    "license": STRING, "paths": STRING, "shell": ("bash", "powershell"),
+    "user-invocable": BOOLEAN, "when_to_use": STRING,
 }
+PLATFORMS = ("codex", "claude-code", "openbot")
+FOUR_CASES = (
+    "For stateful behaviour check four cases: **two at once** (concurrent operations on the same "
+    "state), **old meets new** (mixed versions of code, clients, schema, cache or data), **fails "
+    "halfway** (partial side effects, then retry) and **past the edge** (the first item beyond a "
+    "cap, page, batch or period)."
+)
+FOOTER_HEADING = re.compile(r"^## (?:Codex|Claude Code|OpenBot) integration\s*$", re.MULTILINE)
+SCRIPT_SUFFIXES = {".py", ".sh"}
 SKIP_DIRECTORIES = {".git", ".venv", "venv", "node_modules", "__pycache__"}
 INLINE_LINK = re.compile(
     r"!?\[(?:\\.|[^\]\\\n])*\]\(\s*"
@@ -155,32 +143,37 @@ class Validator:
             for name in list(directories):
                 path = current_path / name
                 relative = path.relative_to(folder)
-                allowed = relative.parts[0] == "references" or (
+                if relative.parts == ("scripts", "__pycache__"):
+                    directories.remove(name)
+                    continue
+                allowed = relative.parts[0] == "references" or relative.parts == ("scripts",) or (
                     platform == "codex" and relative.parts == ("agents",)
                 )
                 if path.is_symlink():
                     self.error(path, "symlink directories are not allowed")
                     directories.remove(name)
                 elif not allowed:
-                    self.error(path, "unexpected skill directory; expected references/ or Codex agents/")
+                    self.error(path, "unexpected skill directory; expected references/, scripts/ or Codex agents/")
                     directories.remove(name)
             for name in filenames:
                 path = current_path / name
                 relative = path.relative_to(folder).as_posix()
                 allowed = relative == "SKILL.md" or (
                     relative.startswith("references/") and path.suffix == ".md"
+                ) or (
+                    path.parent == folder / "scripts" and path.suffix in SCRIPT_SUFFIXES
                 ) or (platform == "codex" and relative == "agents/openai.yaml")
                 if path.is_symlink():
                     self.error(path, "symlinks are not allowed")
                 elif not allowed:
-                    self.error(path, "unexpected skill payload; only SKILL.md, Markdown references, and Codex agents/openai.yaml are supported")
+                    self.error(path, "unexpected skill payload; only SKILL.md, Markdown references, .py and .sh scripts, and Codex agents/openai.yaml are supported")
                 else:
                     text = self.read_text(path)
                     if text is not None:
                         files[relative] = text
         return files
 
-    def frontmatter(self, path: Path, text: str, name: str, platform: str) -> None:
+    def frontmatter(self, path: Path, text: str, name: str, platform: str, reviewer_agent: str | None) -> None:
         lines = text.splitlines()
         if not lines or lines[0] != "---" or "---" not in lines[1:]:
             self.error(path, "expected opening/closing --- frontmatter delimiters")
@@ -195,9 +188,10 @@ class Validator:
             key, value = match.groups()
             if key in fields:
                 self.error(path, f"line {number}: duplicate frontmatter field {key!r}")
-            if platform == "claude-code" and key == "background":
+            kind = CLAUDE_FIELDS.get(key) if platform == "claude-code" else None
+            if kind == BOOLEAN:
                 if value not in {"true", "false"}:
-                    self.error(path, f"line {number}: background must be an unquoted boolean")
+                    self.error(path, f"line {number}: {key} must be an unquoted true or false")
                 else:
                     fields[key] = value == "true"
                 continue
@@ -218,42 +212,82 @@ class Validator:
             if not isinstance(value, str) or not value.strip() or any(ord(char) < 32 for char in value):
                 self.error(path, f"line {number}: {key} must be a nonempty single-line string")
                 continue
+            if isinstance(kind, tuple) and value not in kind:
+                self.error(path, f"line {number}: {key} must be one of {', '.join(kind)}")
+                continue
+            if key == "compatibility" and len(value) > 500:
+                self.error(path, f"line {number}: compatibility exceeds 500 characters")
             fields[key] = value
         required = {"name", "description"}
-        allowed = required | (CLAUDE_FIELDS if platform == "claude-code" else set())
+        allowed = required | (set(CLAUDE_FIELDS) if platform == "claude-code" else set())
         if not required <= fields.keys() or fields.keys() - allowed:
             self.error(path, f"frontmatter requires name and description; allowed {platform} fields: {', '.join(sorted(allowed))}")
         if platform == "claude-code":
-            if name in REVIEWERS:
+            if reviewer_agent:
                 if any(fields.get(key) != value for key, value in
-                       {"context": "fork", "agent": REVIEWER_AGENTS[name], "background": False}.items()):
-                    self.error(path, f"reviewers require context: fork, agent: {REVIEWER_AGENTS[name]}, background: false")
+                       {"context": "fork", "agent": reviewer_agent, "background": False}.items()):
+                    self.error(path, f"reviewers require context: fork, agent: {reviewer_agent}, background: false")
             elif fields.keys() & {"context", "agent", "background"}:
                 self.error(path, "forked reviewer fields belong only on reviewer skills")
-        if fields.get("name") != name or not re.fullmatch(r"yb-[a-z0-9]+(?:-[a-z0-9]+)*", fields.get("name", "")):
+        if fields.get("name") != name or not SKILL_NAME.fullmatch(fields.get("name", "")):
             self.error(path, f"frontmatter name must match the skill directory: {name}")
         if len(fields.get("description", "")) > 200:
             self.error(path, "description exceeds the 200-character portable limit")
         if not "\n".join(lines[end + 1:]).strip():
             self.error(path, "skill instructions are empty")
 
-    def shared_core(self, path: Path, text: str, platform: str) -> str | None:
-        footer = FOOTERS[platform]
-        heading = footer.splitlines()[0]
-        if text.count(heading) != 1 or not text.rstrip().endswith("\n\n" + footer):
-            self.error(path, f"expected exactly one complete {heading[3:]} footer at the end")
-            return None
+    def shared_core(self, path: Path, text: str) -> str | None:
         # Runtime frontmatter is deliberately host-specific; compare the actual
         # instructions, not Claude's fork/argument configuration with Codex's.
         lines = text.splitlines()
         if not lines or lines[0] != "---" or "---" not in lines[1:]:
             return None
         body = "\n".join(lines[lines.index("---", 1) + 1:]).strip()
-        core = body[:-len(footer)].rstrip()
-        for other, value in FOOTERS.items():
-            if other != platform and value.splitlines()[0] in core:
-                self.error(path, f"contains the wrong platform's {other} integration section")
-        return core
+        if FOOTER_HEADING.search(body):
+            self.error(path, "host integration footers were removed; delete the integration section")
+        return body
+
+    def manifest(self) -> dict | None:
+        """The skill inventory, so that adding a skill needs no validator edit."""
+        path = self.root / MANIFEST
+        text = self.read_text(path)
+        if text is None:
+            return None
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            self.error(path, f"invalid manifest ({exc})")
+            return None
+        skills = data.get("skills") if isinstance(data, dict) else None
+        if not isinstance(skills, dict) or not skills:
+            self.error(path, "invalid manifest: expected a skills object with at least one skill")
+            return None
+        for key in sorted(data.keys() - MANIFEST_KEYS):
+            self.error(path, f"unknown manifest key {key!r}")
+        for name, entry in skills.items():
+            if not SKILL_NAME.fullmatch(name):
+                self.error(path, f"invalid skill name {name!r}")
+            if not isinstance(entry, dict):
+                self.error(path, f"{name}: entry must be an object")
+                return None
+            for key in sorted(entry.keys() - ENTRY_KEYS):
+                self.error(path, f"{name}: unknown entry key {key!r}")
+            if not isinstance(entry.get("reviewer_agent", ""), str):
+                self.error(path, f"{name}: reviewer_agent must be a string")
+            if not isinstance(entry.get("four_cases", False), bool):
+                self.error(path, f"{name}: four_cases must be true or false")
+        for key in ("four_cases_documents", "identical_scripts"):
+            values = data.setdefault(key, [])
+            if not isinstance(values, list) or not all(
+                    isinstance(value, str) and value and not Path(value).is_absolute()
+                    and ".." not in Path(value).parts for value in values):
+                self.error(path, f"{key} must be a list of repository-relative paths")
+                data[key] = []
+        return data
+
+    def check_four_cases(self, path: Path, text: str) -> None:
+        if FOUR_CASES not in text:
+            self.error(path, "missing the canonical four-case sentence (FOUR_CASES in scripts/validate.py), verbatim")
 
     def metadata(self, path: Path, text: str, name: str) -> None:
         lines = text.splitlines()
@@ -289,22 +323,31 @@ class Validator:
             self.error(path, f"default_prompt must explicitly invoke ${name}")
 
     def check_skills(self) -> None:
+        manifest = self.manifest()
+        if manifest is None:
+            return
+        skills = manifest["skills"]
+        expected = frozenset(skills)
         packages = {}
         cores = {}
-        for platform in FOOTERS:
+        for relative in manifest["four_cases_documents"]:
+            text = self.read_text(self.root / relative)
+            if text is not None:
+                self.check_four_cases(self.root / relative, text)
+        for platform in PLATFORMS:
             if (self.root / platform).is_symlink():
                 self.error(self.root / platform, "platform directory must not be a symlink")
                 continue
             root = self.root / platform / "skills"
             if root.is_symlink() or not root.is_dir():
-                self.error(root, f"expected a regular directory containing the {len(EXPECTED_NAMES)} skills")
+                self.error(root, f"expected a regular directory containing the {len(expected)} skills")
                 continue
             entries = {path.name: path for path in root.iterdir()}
-            for name in sorted(EXPECTED_NAMES - entries.keys()):
+            for name in sorted(expected - entries.keys()):
                 self.error(root / name, "missing expected skill directory")
-            for name in sorted(entries.keys() - EXPECTED_NAMES):
-                self.error(entries[name], f"unexpected entry; this package must contain exactly the {len(EXPECTED_NAMES)} YB skills")
-            for name in sorted(EXPECTED_NAMES & entries.keys()):
+            for name in sorted(entries.keys() - expected):
+                self.error(entries[name], f"unexpected entry; this package must contain exactly the {len(expected)} YB skills")
+            for name in sorted(expected & entries.keys()):
                 folder = entries[name]
                 if folder.is_symlink() or not folder.is_dir():
                     self.error(folder, "skill must be a regular directory, not a symlink or file")
@@ -314,24 +357,27 @@ class Validator:
                 if "SKILL.md" not in files:
                     self.error(folder / "SKILL.md", "missing readable skill entrypoint")
                 else:
-                    self.frontmatter(folder / "SKILL.md", files["SKILL.md"], name, platform)
-                    cores[platform, name] = self.shared_core(folder / "SKILL.md", files["SKILL.md"], platform)
+                    self.frontmatter(folder / "SKILL.md", files["SKILL.md"], name, platform,
+                                     skills[name].get("reviewer_agent"))
+                    cores[platform, name] = self.shared_core(folder / "SKILL.md", files["SKILL.md"])
+                    if skills[name].get("four_cases"):
+                        self.check_four_cases(folder / "SKILL.md", files["SKILL.md"])
                 if platform == "codex":
                     if "agents/openai.yaml" not in files:
                         self.error(folder / "agents/openai.yaml", "missing readable Codex display metadata")
                     else:
                         self.metadata(folder / "agents/openai.yaml", files["agents/openai.yaml"], name)
         # Codex is the reference edition; every other platform must carry the same instructions.
-        for platform in FOOTERS:
+        for platform in PLATFORMS:
             if platform == "codex":
                 continue
-            for name in sorted(EXPECTED_NAMES):
+            for name in sorted(expected):
                 left, right = ("codex", name), (platform, name)
                 if left not in packages or right not in packages:
                     continue
                 skill = self.root / platform / "skills" / name
                 if cores.get(left) is not None and cores.get(right) is not None and cores[left] != cores[right]:
-                    self.error(skill / "SKILL.md", "shared core differs from Codex; synchronize content before platform footers")
+                    self.error(skill / "SKILL.md", "shared core differs from Codex; synchronize the instructions")
                 # Description is discovery guidance and must also agree, even though
                 # other frontmatter differs between hosts.
                 def description(files):
@@ -339,11 +385,19 @@ class Validator:
                                  if line.startswith("description: ")), None)
                 if description(packages[left]) != description(packages[right]):
                     self.error(skill / "SKILL.md", "description differs from Codex")
-                a = {k: v for k, v in packages[left].items() if k.startswith("references/")}
-                b = {k: v for k, v in packages[right].items() if k.startswith("references/")}
-                for relative in sorted(a.keys() | b.keys()):
-                    if a.get(relative) != b.get(relative):
-                        self.error(skill / relative, "reference differs or is missing between platforms")
+                for prefix, kind in (("references/", "reference"), ("scripts/", "script")):
+                    a = {k: v for k, v in packages[left].items() if k.startswith(prefix)}
+                    b = {k: v for k, v in packages[right].items() if k.startswith(prefix)}
+                    for relative in sorted(a.keys() | b.keys()):
+                        if a.get(relative) != b.get(relative):
+                            self.error(skill / relative, f"{kind} differs or is missing between platforms")
+        # A script shipped by several skills stays one program (each skill installs alone).
+        for relative in manifest["identical_scripts"]:
+            copies = {name: packages["codex", name][relative] for name in sorted(expected)
+                      if relative in packages.get(("codex", name), {})}
+            if len(set(copies.values())) > 1:
+                self.error(self.root / "codex/skills",
+                           f"copies of {relative} must be identical ({', '.join(copies)})")
 
     def check_link(self, source: Path, target: str, line: int) -> None:
         target = target.removeprefix("<").removesuffix(">")
@@ -428,7 +482,8 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(f"- {error}", file=sys.stderr)
         return 1
-    print(f"Validated {len(EXPECTED_NAMES)} skills for each platform: names, metadata, footers, shared content, references, payloads, and local Markdown links.")
+    count = len(json.loads((args.root / MANIFEST).read_text(encoding="utf-8"))["skills"])
+    print(f"Validated {count} skills for each platform: names, metadata, shared content, references, scripts, payloads, and local Markdown links.")
     return 0
 
 

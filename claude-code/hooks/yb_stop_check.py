@@ -14,6 +14,9 @@ import sys
 import tempfile
 
 
+LARGE_UNTRACKED_BYTES = 1024 * 1024
+
+
 class CheckError(Exception):
     pass
 
@@ -59,9 +62,15 @@ def fingerprint(root, check):
         if path.is_symlink():
             digest.update(os.readlink(path).encode())
         elif path.is_file():
-            with path.open("rb") as stream:
-                while block := stream.read(1024 * 1024):
-                    digest.update(block)
+            info = path.stat()
+            if info.st_size > LARGE_UNTRACKED_BYTES:
+                # Reading datasets or recordings on every Stop is slow. An edit
+                # that keeps both size and mtime is not noticed.
+                digest.update(f"large:{info.st_size}:{info.st_mtime_ns}".encode())
+            else:
+                with path.open("rb") as stream:
+                    while block := stream.read(1024 * 1024):
+                        digest.update(block)
         digest.update(b"\0")
     digest.update(check.read_bytes())
     return digest.hexdigest()
@@ -81,6 +90,36 @@ def cache_path(root, session):
     if target.is_symlink():
         raise CheckError("check cache must not be a symlink")
     return target
+
+
+def write_cache(cache, state):
+    with tempfile.NamedTemporaryFile(mode="w", dir=cache.parent, delete=False) as staged:
+        temporary = Path(staged.name)
+        json.dump(state, staged)
+    try:
+        temporary.replace(cache)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def warn_unresolved(payload):
+    """Tell the user when a retried turn ends after a failed check.
+
+    The retry must not block, and Claude never sees stderr from an exit 0 hook,
+    so the agent-facing instruction is part of the blocking message instead.
+    """
+    cwd = payload.get("cwd")
+    if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        return
+    try:
+        root = Path(git(cwd, "rev-parse", "--show-toplevel").decode().strip())
+        cache = cache_path(root, payload.get("session_id", ""))
+        failed = bool(cache and cache.is_file() and json.loads(cache.read_text()).get("failed") is True)
+    except (CheckError, OSError, ValueError, TypeError, AttributeError):
+        return
+    if failed:
+        print(json.dumps({"systemMessage": "yb-stop-check: the last run of .claude/yb-check.sh failed "
+                                           "and was not rerun; do not treat this work as verified."}))
 
 
 def check_timeout(root):
@@ -134,7 +173,7 @@ def terminate_check(process, platform=None):
 
 def stop(payload):
     if payload.get("stop_hook_active") is True:
-        print("yb-stop-check: retry guard active; report any unresolved check failure honestly", file=sys.stderr)
+        warn_unresolved(payload)
         return
     cwd = payload.get("cwd")
     if not isinstance(cwd, str) or not Path(cwd).is_dir():
@@ -167,24 +206,26 @@ def stop(payload):
                 code = process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
                 terminate_check(process)
-                raise CheckError(f".claude/yb-check.sh exceeded {timeout:g}s; report and resolve the timeout")
+                if cache:
+                    write_cache(cache, {"failed": True})
+                raise CheckError(f".claude/yb-check.sh exceeded {timeout:g}s; resolve it, or your final "
+                                 "message must state the failure and the command")
             output_file.seek(0, os.SEEK_END)
             output_file.seek(max(0, output_file.tell() - 12000))
             output = output_file.read().decode(errors="replace")
     except OSError as exc:
+        if cache:
+            write_cache(cache, {"failed": True})
         raise CheckError("cannot execute opted-in .claude/yb-check.sh") from exc
     if code:
         print(output, file=sys.stderr)
-        raise CheckError(f".claude/yb-check.sh failed (exit {code}); fix or report the blocker")
+        if cache:
+            write_cache(cache, {"failed": True})
+        raise CheckError(f".claude/yb-check.sh failed (exit {code}); fix it, or your final message "
+                         "must state the failure and the command")
     # A formatter or test may change files. Cache only a checked, stable state.
     if cacheable and cache and not dirty_submodules(root) and fingerprint(root, check) == before:
-        with tempfile.NamedTemporaryFile(mode="w", dir=cache.parent, delete=False) as staged:
-            temporary = Path(staged.name)
-            json.dump({"fingerprint": before}, staged)
-        try:
-            temporary.replace(cache)
-        finally:
-            temporary.unlink(missing_ok=True)
+        write_cache(cache, {"fingerprint": before})
 
 
 def main():

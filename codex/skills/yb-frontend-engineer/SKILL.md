@@ -33,7 +33,3 @@ Take the user's task to a usable web or mobile interface, preserving an existing
 ## Deliver
 
 Describe resulting appearance and behavior, revision/route/viewport or device checked, actual commands/results, and material gaps. Deliver the full requested design or implementation; ask only when necessary.
-
-## Codex integration
-
-Follow applicable `AGENTS.md`, task mode, permissions, and requested output format. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

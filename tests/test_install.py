@@ -112,6 +112,15 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn(self.home / ".agents" / "skills", backup.parents)
         self.assertFalse((backups[0] / "codex" / "yb-second").exists())
 
+    def test_skill_scripts_are_installed_without_bytecode_caches(self):
+        scripts = self.repo / "codex" / "skills" / "yb-first" / "scripts"
+        (scripts / "__pycache__").mkdir(parents=True)
+        (scripts / "check.py").write_text("print(1)\n", encoding="utf-8")
+        (scripts / "__pycache__" / "check.cpython-312.pyc").write_bytes(b"cache")
+        self.run_installer("--target", "codex")
+        self.assertTrue((self.skill() / "scripts" / "check.py").is_file())
+        self.assertFalse((self.skill() / "scripts" / "__pycache__").exists())
+
     def test_dry_run_creates_nothing(self):
         result = self.run_installer("--target", "both", "--dry-run")
         self.assertIn("no files written", result.stdout)

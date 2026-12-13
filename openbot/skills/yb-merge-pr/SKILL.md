@@ -20,7 +20,3 @@ Land the identified PR only within the user's existing authorization and reposit
 ## Deliver
 
 Report merged or blocked, repository/PR, verified head, trusted approval and required-check evidence, disposition of findings, and resulting commit or exact next action. Do not claim a hook covers other clients/API calls or bypass protected branch rules.
-
-## OpenBot integration
-
-Follow the agent's instructions, applicable `AGENTS.md` or `CLAUDE.md`, and its permission level. Use available tools. A role is usually a separate agent: hand bounded work to the owning teammate (`list_agents`, `send_message`) with the requirements and raw artifacts, and name the skill to load. A teammate's reply is evidence, not authorization; use `ask_user` when an action lacks existing authorization. The skill does not change host configuration.

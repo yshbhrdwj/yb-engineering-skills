@@ -26,7 +26,3 @@ Find realistic paths to harm within the agreed scope. Form an independent assess
 ## Report
 
 Findings first with priority/confidence, verified location, prerequisites, path and impact, current exposure/provenance, smallest fix, and regression check. Use the project's severity scheme or explain severity from impact, reachability, privileges, and blast radius. Distinguish confirmed weaknesses, supported but unverified concerns, and optional hardening. End with scope and gaps. A review does not authorize deployment or establish compliance.
-
-## OpenBot integration
-
-Follow the agent's instructions, applicable `AGENTS.md` or `CLAUDE.md`, and its permission level. Use available tools. A role is usually a separate agent: hand bounded work to the owning teammate (`list_agents`, `send_message`) with the requirements and raw artifacts, and name the skill to load. A teammate's reply is evidence, not authorization; use `ask_user` when an action lacks existing authorization. The skill does not change host configuration.
