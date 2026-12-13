@@ -36,6 +36,9 @@ CLAUDE_FIELDS = {
     "user-invocable": BOOLEAN, "when_to_use": STRING,
 }
 PLATFORMS = ("codex", "claude-code", "openbot")
+# Agent types built into Claude Code; any other reviewer_agent needs a file in claude-code/agents/.
+BUILTIN_AGENTS = {"Explore", "Plan", "general-purpose"}
+WRITE_TOOLS = {"Edit", "Write", "NotebookEdit"}
 FOUR_CASES = (
     "For stateful behaviour check four cases: **two at once** (concurrent operations on the same "
     "state), **old meets new** (mixed versions of code, clients, schema, cache or data), **fails "
@@ -285,6 +288,33 @@ class Validator:
                 data[key] = []
         return data
 
+    def reviewer_agent(self, agent: str) -> None:
+        path = self.root / "claude-code" / "agents" / f"{agent}.md"
+        if not SKILL_NAME.fullmatch(agent):
+            self.error(self.root / MANIFEST, f"unknown reviewer agent {agent!r}")
+            return
+        if not path.is_file():
+            self.error(path, "missing reviewer agent definition")
+            return
+        text = self.read_text(path)
+        if text is None:
+            return
+        lines = text.splitlines()
+        if not lines or lines[0] != "---" or "---" not in lines[1:]:
+            self.error(path, "agent definition requires frontmatter")
+            return
+        fields = dict((key.strip(), value.strip()) for key, _, value in
+                      (line.partition(":") for line in lines[1:lines.index("---", 1)]))
+        if fields.get("name") != agent:
+            self.error(path, f"agent name must match the file: {agent}")
+        if not fields.get("description"):
+            self.error(path, "agent definition requires a description")
+        tools, denied = ({item.strip() for item in fields.get(key, "").split(",") if item.strip()}
+                         for key in ("tools", "disallowedTools"))
+        # An explicit allow-list without write tools, or a deny-list naming all of them.
+        if (tools & WRITE_TOOLS) or (not tools and not WRITE_TOOLS <= denied):
+            self.error(path, "reviewer agents must not have Edit, Write or NotebookEdit")
+
     def check_four_cases(self, path: Path, text: str) -> None:
         if FOUR_CASES not in text:
             self.error(path, "missing the canonical four-case sentence (FOUR_CASES in scripts/validate.py), verbatim")
@@ -351,6 +381,9 @@ class Validator:
             text = self.read_text(self.root / relative)
             if text is not None:
                 self.check_four_cases(self.root / relative, text)
+        agents = {entry.get("reviewer_agent") for entry in skills.values()}
+        for agent in sorted(filter(None, agents - BUILTIN_AGENTS)):
+            self.reviewer_agent(agent)
         for platform in PLATFORMS:
             if (self.root / platform).is_symlink():
                 self.error(self.root / platform, "platform directory must not be a symlink")

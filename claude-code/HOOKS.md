@@ -1,6 +1,6 @@
 # Optional Claude Code hooks
 
-These hooks are opt-in guardrails for Claude Code Bash merges and project checks. They do not install with the skills, do not run in Codex, and do not replace GitHub branch protection or repository rulesets. They never request reviews, post comments, or merge a PR themselves.
+These hooks are opt-in guardrails for Claude Code Bash merges, project checks and reviewer shell writes. They do not install with the skills, do not run in Codex, and do not replace GitHub branch protection or repository rulesets. They never request reviews, post comments, or merge a PR themselves.
 
 ## Install or repair
 
@@ -48,6 +48,16 @@ The hook also blocks `gh api` calls whose endpoint matches `pulls/N/merge` (incl
 
 This parser is deliberately finite. Other command runners (for example `ssh`, `watch`, `parallel` or `flock`), words that `xargs` or `find` supply at run time, commands a shell reads from input (`| sh`), aliases, arbitrary scripts, other executables such as `curl`, moving a branch through `git push` or the `git/refs` endpoint, and GraphQL queries read from a file, variable, heredoc or `--input` are outside its coverage. The hook matches the Bash tool; PowerShell tool calls are outside this parser, including on Windows hosts that use PowerShell as their primary shell. Review dismissal or CI changes can race the hook; only GitHub protection enforces those conditions at the server. Use required reviews/checks and stale-approval dismissal in branch protection for enforcement.
 
+## Reviewer shell guard
+
+`yb_reviewer_bash.py` installs with the other hooks. It acts only when the hook input's `agent_type` is `yb-reviewer` or `yb-ui-reviewer`, the agents used by the code, security and frontend reviewer skills. Every other Bash call passes unchanged. [Hook input reference](https://code.claude.com/docs/en/hooks) (checked 2026-12-13).
+
+For those two agents it blocks, outside temporary folders: output redirection, `tee`, `rm`, `rmdir`, `mv`, `cp`/`ln` destinations, `touch`, `mkdir`, `truncate`, `chmod`, `chown`, `dd`, `patch`, `sed -i` or `-I`, `perl -i`, `tar` extraction and `find -delete`/`-exec`. It blocks `git commit`, `push` and other writing `git` commands (including a forced or `source:destination` `fetch`), `gh pr checkout`, `gh co` and `gh pr merge`, and shells that read commands from input. `git` commands that only read are allowed, and `git -C` into a temporary copy may write there.
+
+Temporary folders are `$TMPDIR` and `/tmp`. Write the path out in the command: other variables and `cd` are not followed, so `cd "$TMPDIR/copy" && echo x > file` is blocked, and so is writing through `$TMPDIR` after the command gives it a new value. A wildcard is allowed only when the folder written before it is itself temporary, and removal needs that folder to be below the temporary root. A repository that sits inside a temporary folder stays protected.
+
+It is a guard, not a sandbox. It does not detect writes by interpreters (`python -c`, `node -e`, `awk`), build tools, test runs, scripts, a program's own output option (`sort -o`, `curl -o`), MCP tools or PowerShell. Tests only parse commands; the hook has not been run inside a live Claude Code session, and Windows is unverified.
+
 ## Project checks on Stop
 
 The Stop hook runs only when the repository opts in with a regular executable `.claude/yb-check.sh`. The script is trusted project code and runs from the repository root; inspect it before enabling. A POSIX shell environment is needed for this `.sh` convention. Example:
@@ -67,7 +77,7 @@ Checks default to 120 seconds. Installation-local `.claude/yb-hooks.json` suppli
 
 Tests execute hook entrypoints against local Git fixtures and a stub `gh`; no real PR is merged. They cover review states, trust, exact-head matching, target selection, required checks, failures, Stop caching, recursion, and timeout. Installation tests use disposable homes/projects.
 
-To disable, remove only the Python hook entries whose `args` point to `yb_merge_gate.py` and `yb_stop_check.py` from the selected `.claude/settings.json`. A verified equivalent Homebrew `opt` path is preferred when installation runs from a versioned Cellar interpreter. After replacing the Python installation or major version, rerun the installer with `--update`; no interpreter path is guaranteed to survive removal. The backup contains previous settings and retired scripts; restoring the entire settings file also restores its other settings as of that backup, so compare before restoring.
+To disable, remove only the Python hook entries whose `args` point to `yb_merge_gate.py`, `yb_reviewer_bash.py` and `yb_stop_check.py` from the selected `.claude/settings.json`. A verified equivalent Homebrew `opt` path is preferred when installation runs from a versioned Cellar interpreter. After replacing the Python installation or major version, rerun the installer with `--update`; no interpreter path is guaranteed to survive removal. The backup contains previous settings and retired scripts; restoring the entire settings file also restores its other settings as of that backup, so compare before restoring.
 
 Configuration and hook semantics checked on 1 November 2026 against the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks), [GitHub CLI merge reference](https://cli.github.com/manual/gh_pr_merge), and [checks reference](https://cli.github.com/manual/gh_pr_checks). Local checks and hooks are evidence aids; approval and deployment authority still come from the user and repository policy.
 

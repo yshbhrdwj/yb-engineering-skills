@@ -1,15 +1,15 @@
 {
   "skills": {
-    "yb-code-reviewer": {"reviewer_agent": "Explore", "four_cases": true},
+    "yb-code-reviewer": {"reviewer_agent": "yb-reviewer", "four_cases": true},
     "yb-frontend-engineer": {},
-    "yb-frontend-reviewer": {"reviewer_agent": "general-purpose"},
+    "yb-frontend-reviewer": {"reviewer_agent": "yb-ui-reviewer"},
     "yb-incident-responder": {},
     "yb-merge-pr": {},
     "yb-mobile-design-system": {},
     "yb-product-strategist": {},
     "yb-qa-engineer": {"four_cases": true},
     "yb-release-operator": {},
-    "yb-security-privacy": {"reviewer_agent": "Explore"},
+    "yb-security-privacy": {"reviewer_agent": "yb-reviewer"},
     "yb-software-engineer": {"four_cases": true},
     "yb-solution-architect": {"four_cases": true},
     "yb-web-design-system": {}

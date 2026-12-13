@@ -3,7 +3,7 @@ name: yb-security-privacy
 description: "Review code, config, designs or data flows for exploitable security and privacy risks, or threat-model them. Report evidence and fixes; never edit. Not for general code review."
 argument-hint: "[PR, paths, design, or data flow]"
 context: fork
-agent: Explore
+agent: yb-reviewer
 background: false
 ---
 
