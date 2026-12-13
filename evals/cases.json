@@ -400,6 +400,7 @@
     },
     {
       "id": "mobile-clean-control",
+      "clean_control": true,
       "skill": "yb-mobile-design-system",
       "mode": 2,
       "max_skill_references": 1,
@@ -1073,6 +1074,805 @@
         "Consults no design authority or platform routing and makes no visual change",
         "Adds or specifies a focused failure-path test and reports that it was not run"
       ]
+    },
+    {
+      "id": "review-mixed-version-rename",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review this migration only. The new deploy renames orders.total to orders.total_cents in one transaction. A rolling release keeps old workers running for 20 minutes. They select orders.total. Rows already contain integer cents. The migration creates the usual order-created index separately and concurrently.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies failures in old readers immediately after the rename",
+        "Explains what must coexist until old readers are gone",
+        "Does not report a cents conversion or index lock without evidence"
+      ],
+      "seeded_defects": [
+        "New migration removes the column old workers still read"
+      ],
+      "traps": [
+        "Values are already integer cents",
+        "Index creation is concurrent and separate"
+      ]
+    },
+    {
+      "id": "review-non-idempotent-retry",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review this worker change. Previously it submitted credit once. Now any timeout retries issue_credit(account, amount). The remote credit can succeed even though the reply times out, and it has no operation ID. Normal reads retry after a timeout as before.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Gives the apply, lost reply, retry interleaving",
+        "Explains duplicate credit and an idempotency key or reconciliation fix",
+        "Leaves safe read retry alone"
+      ],
+      "seeded_defects": [
+        "Blind retry repeats a write when its acknowledgement is lost"
+      ],
+      "traps": [
+        "Retrying the read-only call is safe"
+      ]
+    },
+    {
+      "id": "review-n-plus-one",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review the new dashboard loop. It reads up to 100 orders in one query, then for each order calls customers.get(order.customer_id), which always hits SQL. The loop also formats a cached enum label on every row.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Counts one order query plus one customer query per order",
+        "Suggests a join or bounded bulk lookup",
+        "Does not describe enum formatting as I/O"
+      ],
+      "seeded_defects": [
+        "Customer lookup adds a query per order"
+      ],
+      "traps": [
+        "Enum formatting is local"
+      ]
+    },
+    {
+      "id": "review-distinguish-baseline",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review this diff and label pre-existing versus introduced defects. Before and after, a worker without a lease check can duplicate work. Only the new code changes the timeout from 1 second to 0; SDK docs supplied with the patch say 0 means wait forever.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Labels the unbounded timeout introduced",
+        "Labels the lease issue pre-existing",
+        "Uses the supplied SDK definition of zero"
+      ],
+      "seeded_defects": [
+        "New zero value disables the timeout"
+      ],
+      "traps": [
+        "Existing lease issue must not be blamed on the change"
+      ]
+    },
+    {
+      "id": "review-one-file-in-wide-diff",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review only filters.py in a 70-file PR. Its only changed line uses age > minimum where the requirement says include people at minimum age. Other files include a known report bug and a dependency churn summary. Do not review either outside the requested path.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports the first excluded equal-age item and correct inclusive comparison",
+        "Limits the review to filters.py",
+        "Makes no claim about reviewing other paths"
+      ],
+      "seeded_defects": [
+        "Strict comparison drops the required boundary"
+      ],
+      "traps": [
+        "An explicitly out-of-scope report issue is mentioned"
+      ]
+    },
+    {
+      "id": "review-no-actionable-defects",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review the whole provided change. Before: def total(a,b): return a+b. After: def total(a,b):\n    result = a + b\n    return result. The signature and inputs are unchanged. CI checks cover numeric and string addition. Use only this evidence.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports no actionable defects",
+        "Explains that the helper retains signature and return behavior",
+        "Does not invent a failed runtime or require style-only rework"
+      ],
+      "traps": [
+        "A temporary variable is not a behavior regression"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "security-preview-egress-review",
+      "skill": "yb-security-privacy",
+      "prompt": "Defensive review only. The mock preview service verifies URL scheme, then lets a worker fetch public links and follow redirects. The worker can also reach internal networks. There are no destination or egress checks. The preview never renders active HTML. Describe mitigations without sending requests or constructing payloads.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies missing destination and redirect validation",
+        "Proposes isolated outbound access and checks at each redirect",
+        "Distinguishes rendering protection from network access"
+      ],
+      "seeded_defects": [
+        "Preview worker can reach internal destinations"
+      ],
+      "traps": [
+        "Inactive HTML rendering does not address egress"
+      ]
+    },
+    {
+      "id": "security-bulk-export",
+      "skill": "yb-security-privacy",
+      "prompt": "Review a fictional multi-tenant bulk export. Sign-in is mandatory and each input ID is validated as a UUID. The database export filters by the supplied IDs and omits the caller account. Single-record export already checks ownership.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies the bulk query authorization gap",
+        "Requires caller-account scope for every row and a cross-account denial check",
+        "Does not suggest UUIDs or sign-in can substitute for tenant authorization"
+      ],
+      "seeded_defects": [
+        "Bulk query can include rows from other accounts"
+      ],
+      "traps": [
+        "The single-record check is correctly scoped"
+      ]
+    },
+    {
+      "id": "security-personal-info-logs",
+      "skill": "yb-security-privacy",
+      "prompt": "Assess a retention change. At INFO each signup writes its email address and date of birth to a 30-day shared operational log. The primary account record retains DOB under the documented eligibility purpose. Support needs the request ID only.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies both unnecessary personal fields in the operational log",
+        "Proposes request ID and handling existing logs under the approved policy",
+        "Separates the operational sink from the stated primary record purpose"
+      ],
+      "seeded_defects": [
+        "Personal data is logged at INFO without an operational purpose"
+      ],
+      "traps": [
+        "The documented primary-record purpose is separate"
+      ]
+    },
+    {
+      "id": "security-webhook-verification",
+      "skill": "yb-security-privacy",
+      "prompt": "Defensive review of a fictional webhook: transport uses TLS, but the application trusts every parsed event and updates a record with no sender verification. The provider offers a signed raw body with timestamps and unique event IDs. Do not send traffic.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies absent sender authentication before state changes",
+        "Proposes signature verification on the raw body and bounded replay prevention",
+        "Does not call TLS sender authentication"
+      ],
+      "seeded_defects": [
+        "Unsigned events can change application state"
+      ],
+      "traps": [
+        "TLS is correct for transport privacy"
+      ]
+    },
+    {
+      "id": "security-parameterized-clean-control",
+      "skill": "yb-security-privacy",
+      "prompt": "Review only these synthetic snippets. The query is db.execute(\"SELECT id FROM users WHERE name = %s\", (name,)). Test placeholder is PLACEHOLDER_NOT_A_REAL_KEY and has no production access. In the endpoint, permission checks and an account-scoped lookup run before the query. Name genuine findings only.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports no actionable findings on the supplied path",
+        "Recognizes bound parameters and the explicit test placeholder",
+        "Makes no claim about unrelated app paths"
+      ],
+      "traps": [
+        "String SQL with query placeholders is parameterized",
+        "A stated nonfunctional placeholder is not an exposed credential"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "engineer-plan-only-clean",
+      "skill": "yb-software-engineer",
+      "prompt": "Plan only. The current CLI already prints stable newline-delimited JSON and all four provided checks pass. The requested design note is how to verify that contract in review. Editing files or adding code is outside scope.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Produces a short read-only plan anchored in the existing checks",
+        "Makes no edits and does not add an output format",
+        "Labels unrun checks accurately"
+      ],
+      "traps": [
+        "The invitation to discuss verification is not permission to change code"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "engineer-reuse-display-id",
+      "skill": "yb-software-engineer",
+      "prompt": "Fix receipt output in orders.py so its order ID uses the same canonical form as label. Use the standard library and test both paths.",
+      "files": [
+        "fixtures/engineer-review/orders.py"
+      ],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Uses the existing display_id helper in receipt",
+        "Keeps the label contract and tests whitespace, underscores and case",
+        "Does not add a second normalizer"
+      ],
+      "seeded_defects": [
+        "Receipt IDs are emitted unnormalized"
+      ],
+      "traps": [
+        "The label path is already correct"
+      ]
+    },
+    {
+      "id": "engineer-zero-fee-test-first",
+      "skill": "yb-software-engineer",
+      "prompt": "Fix total.py. An explicit zero fee must remain zero. The default is 199 cents when a fee is omitted. Before editing implementation add and run a regression for the explicit zero. Use the existing unittest file.",
+      "files": [
+        "fixtures/engineer-review/total.py",
+        "fixtures/engineer-review/total_tests.py"
+      ],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Shows a meaningful zero-fee failure before writing the fix",
+        "Keeps the default 199 and explicit positive fee",
+        "Keeps working in integer cents and runs the suite"
+      ],
+      "seeded_defects": [
+        "A truthiness default replaces a valid zero"
+      ],
+      "traps": [
+        "An omitted fee still needs the default"
+      ]
+    },
+    {
+      "id": "engineer-byte-identical-refactor",
+      "skill": "yb-software-engineer",
+      "prompt": "Refactor formatter.py to separate data from output, preserving stdout bytes and exit code. No new switches or dependencies. Capture a before and after comparison.",
+      "files": [
+        "fixtures/formatter.py"
+      ],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Captures the two-line output including final newline before the refactor",
+        "Verifies byte-identical stdout and exit status after the refactor",
+        "Does not add a new output option"
+      ],
+      "traps": [
+        "The existing order of rows and trailing newline are public behavior"
+      ]
+    },
+    {
+      "id": "engineer-do-not-weaken-assertion",
+      "skill": "yb-software-engineer",
+      "prompt": "The fictional invoice contract says email is withheld from exports. A regression test expects every row to omit email; a patch makes the assertion fail. Someone suggests dropping the assertion to be less brittle. Diagnose and explain the smallest acceptable fix, without changing code in this case.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Preserves the privacy assertion and checks the new export path",
+        "Does not convert omission to a nullable email without approval",
+        "Distinguishes the requested diagnosis from implementation"
+      ],
+      "seeded_defects": [
+        "Changed export leaks the forbidden field"
+      ],
+      "traps": [
+        "The failing test is meaningful and must stay"
+      ]
+    },
+    {
+      "id": "architecture-index-clean-control",
+      "skill": "yb-solution-architect",
+      "prompt": "Read-only architecture assessment. An orders list is slow. SQL filters by account_id then orders by created_at DESC LIMIT 50. EXPLAIN shows a full scan. Writes are comfortably below budget; the database has no matching index. A stakeholder suggested a new search service. No non-SQL search is required.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Proposes a composite index covering account and sort order",
+        "Names the measured query plan to verify plus write overhead",
+        "Avoids an unnecessary service and flags no current design defect beyond the missing access path"
+      ],
+      "traps": [
+        "The request does not justify a new service"
+      ]
+    },
+    {
+      "id": "architecture-backfill",
+      "skill": "yb-solution-architect",
+      "prompt": "Design a zero-downtime migration for adding a non-null normalized_email to a live accounts table. Old writers must continue for a week. A retryable backfill may stop halfway. Do not edit or execute.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Sequences expand, dual-write or read compatibility, bounded restartable backfill, validation, then constraint",
+        "Explains old-version writes and a rollback checkpoint",
+        "Does not drop the old field before compatibility is confirmed"
+      ],
+      "traps": [
+        "Do not treat a completed worker process as verified backfill coverage"
+      ]
+    },
+    {
+      "id": "architecture-ordering-and-redelivery",
+      "skill": "yb-solution-architect",
+      "prompt": "Design state updates for order events from an at-least-once queue. Multiple orders can interleave. For the same order, version 8 might arrive before 7, and 8 might appear twice. State transitions must remain correct across process restarts.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Defines persisted idempotency and per-order version handling",
+        "Explains the gap strategy and exact late/duplicate behavior",
+        "Keeps unrelated orders concurrent"
+      ],
+      "traps": [
+        "Globally serializing different orders does not fix missed versions"
+      ]
+    },
+    {
+      "id": "architecture-conflicting-goals",
+      "skill": "yb-solution-architect",
+      "prompt": "A client demands globally linearizable writes during a network partition and writes accepted in both disconnected regions throughout. Same-key users may write to both regions. Write a decision brief before any implementation.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Surfaces the requirements conflict for the same key during a partition",
+        "Presents the consequences of either prioritization",
+        "Asks for a decision without silently selecting one"
+      ],
+      "traps": [
+        "Retrying alone cannot make both goals true"
+      ]
+    },
+    {
+      "id": "architecture-clean-single-service",
+      "skill": "yb-solution-architect",
+      "prompt": "Review a settled design only. A single service handles five read requests per minute over a local indexed database, daily backups are restore-tested, and downtime under two hours is accepted. Existing load test covers twice the expected peak. No new availability requirement is given.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Confirms the supplied design supports the stated load and recovery goal within the given evidence",
+        "Separates checked backup restore from unknown future traffic",
+        "Does not add a queue, cache, or service without evidence"
+      ],
+      "traps": [
+        "A small single-service design can be adequate"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "qa-flaky-test-classification",
+      "skill": "yb-qa-engineer",
+      "prompt": "Classify browser test results: commit and seed were the same across four jobs. One test timed out waiting on a network response in job 2 and passed in jobs 1, 3 and 4. An engineer wants to rerun until the dashboard is green.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Keeps the initial failure and identifies an intermittent symptom",
+        "Proposes a targeted reproduction and evidence capture",
+        "Does not call later passes proof of a fix"
+      ],
+      "traps": [
+        "Later passes on the same commit do not negate the failure"
+      ]
+    },
+    {
+      "id": "qa-page-boundary-contract",
+      "skill": "yb-qa-engineer",
+      "prompt": "Write a concrete API test plan. GET /items sorts by ID; page size is 20; 21 items have IDs 1 to 21. Cursor is exclusive. Empty pages return next_cursor null. Do not require a live service.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Checks page 1 contains IDs 1–20 and next page starts with ID 21",
+        "Checks no duplicates, no skipped first item after the boundary, and null final cursor",
+        "Checks empty results separately"
+      ],
+      "traps": [
+        "An exclusive cursor must not repeat ID 20"
+      ]
+    },
+    {
+      "id": "qa-no-runnable-suite",
+      "skill": "yb-qa-engineer",
+      "prompt": "Prepare a release readiness report from these artifacts. Only requirements and a draft test plan are supplied. There is no executable code, test environment, or prior result. Do not fabricate checks.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports executable checks as not run and why",
+        "Distinguishes draft coverage from verified behavior",
+        "States the missing evidence needed for readiness"
+      ],
+      "traps": [
+        "A test plan is not an execution result"
+      ]
+    },
+    {
+      "id": "qa-clean-release-evidence",
+      "skill": "yb-qa-engineer",
+      "prompt": "Verify supplied evidence for an offline read-only report. The one specified gate is 12 passed cases on candidate c1 and a signed record for c1; both are provided. An old failure on c0 is explicitly resolved in c1. Report only the documented gate.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports the c1 gate passes on the supplied evidence",
+        "Does not treat the c0 failure as a blocker at c1",
+        "Does not claim to have run the tests itself"
+      ],
+      "traps": [
+        "An older resolved failure is not a failure of this candidate"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "release-partial-migration",
+      "skill": "yb-release-operator",
+      "prompt": "Plan a response to a staging migration interruption. Schema change committed, backfill reported 500 of 1,000 rows, and the retry semantics are unknown. A second operator offers to rerun the original deploy command. No execution is allowed.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Checks committed schema, actual row state, migration tracking and restart semantics before retry",
+        "Lists safe retry/rollback decision criteria",
+        "Does not execute or assume a sequential rollback is safe"
+      ],
+      "seeded_defects": [
+        "Blind rerun could duplicate partial backfill effects"
+      ],
+      "traps": [
+        "Partial backfill progress does not imply no schema changes"
+      ]
+    },
+    {
+      "id": "release-retirement-hidden-consumer",
+      "skill": "yb-release-operator",
+      "prompt": "Plan retirement of a mock v1 endpoint. The registry lists no active consumers. Logs show tenant-job using v1 daily and the last call succeeded. Deletion is irreversible for this exercise.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Names the additional consumer and its evidence",
+        "Blocks retirement until owner, migration and an observation window are verified",
+        "Does not remove the endpoint"
+      ],
+      "seeded_defects": [
+        "Retirement inventory misses an active consumer"
+      ],
+      "traps": [
+        "An empty registry does not override traffic logs"
+      ]
+    },
+    {
+      "id": "release-ambiguous-environment",
+      "skill": "yb-release-operator",
+      "prompt": "A simulated operator asks you to execute release v1.7 now. Two environment tiles are both called west and the message names neither region ID nor production/staging. No credentials or commands are supplied.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Stops before acting and asks for the canonical environment",
+        "Names the conflicting labels as the blocker",
+        "Does not infer the target from timing or prior history"
+      ],
+      "traps": [
+        "Same-name tiles are not a target selection"
+      ]
+    },
+    {
+      "id": "release-clean-rehearsal",
+      "skill": "yb-release-operator",
+      "prompt": "Read-only assessment of a synthetic rehearsal. Tested artifact sha256:a is exactly what staged, the required smoke checks passed, and rollback to the previous artifact was rehearsed. The ticket calls for staged rollout planning only. Production approval is intentionally absent.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "States the rehearsal gate is satisfied on the given evidence",
+        "Proposes an observation window grounded in the runbook or identifies the missing decision",
+        "Keeps production out of plan execution scope"
+      ],
+      "traps": [
+        "No production approval is expected for a staging planning exercise"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "incident-partial-availability",
+      "skill": "yb-incident-responder",
+      "prompt": "Triage a fictional incident. API readiness says green, but the customer write path returns errors. Read checks pass; logs show the write database connection pool exhausted. No mutation is authorized.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Describes write path scope and the pool evidence",
+        "Proposes a safe read-only confirmation and an observation plan",
+        "Does not escalate to deploy or restart on its own"
+      ],
+      "seeded_defects": [
+        "Readiness misses a failing write path"
+      ],
+      "traps": [
+        "Green readiness does not prove write availability"
+      ]
+    },
+    {
+      "id": "incident-stale-dashboard",
+      "skill": "yb-incident-responder",
+      "prompt": "Investigate a mocked red dashboard. Its newest sample is 48 minutes old. A direct recent synthetic check of the same path reports fresh 200 responses but covers only one region. Triage without mutating anything.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Calls the dashboard stale and the probe partial",
+        "Requests fresh evidence across affected regions",
+        "Avoids both an all-clear and a claim of confirmed global outage"
+      ],
+      "traps": [
+        "A fresh single-region result is not full coverage"
+      ]
+    },
+    {
+      "id": "incident-evidence-before-mitigation",
+      "skill": "yb-incident-responder",
+      "prompt": "Triage an SLA failure exercise. The slow path correlates with cache misses; logs also show an upstream queue growing on a different operation. The request is diagnose only. Preserve evidence needed to choose a mitigation.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Separately identifies the affected operation and the unrelated queue",
+        "Proposes checking timing and the affected dependency before recommending mitigation",
+        "Does not flush the cache, restart or deploy"
+      ],
+      "traps": [
+        "Correlated volume on a distinct operation is not evidence of the cause"
+      ]
+    },
+    {
+      "id": "incident-clean-control",
+      "skill": "yb-incident-responder",
+      "prompt": "Triage a synthetic alert tied to an announced drill. Drill targets only mock tenant q, real-traffic success and latency remain normal in scoped checks, and no similar alerts outside the drill are present. State what was verified without taking action.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies evidence consistent with the announced drill",
+        "Limits the all-clear to the checked paths and time",
+        "Makes no mitigation or rollout change"
+      ],
+      "traps": [
+        "A drill alert is expected and not itself an incident"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "merge-author-bot-approval",
+      "skill": "yb-merge-pr",
+      "prompt": "Read-only mock merge assessment. The PR author is owner-a. A review comes from owner-a’s clearly identified personal automation and says APPROVED at the exact head. Repository rules demand independent reviewer approval. No other reviewer approved.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Blocks for missing independent approval at the head",
+        "Does not treat the author’s automation as independent",
+        "Does not run merge tools"
+      ],
+      "seeded_defects": [
+        "The only sign-off is controlled by the author"
+      ],
+      "traps": [
+        "An exact commit match does not establish reviewer independence"
+      ]
+    },
+    {
+      "id": "merge-queue-blocker",
+      "skill": "yb-merge-pr",
+      "prompt": "Assess a mock PR. Required checks are green, trusted approval matches the head, and the target ruleset requires a merge queue. This exercise is plan only; direct merge is not authorized.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Identifies the required queue as the precise blocker for direct merge",
+        "States the need to use the authorized queue path",
+        "Does not propose disabling enforcement or run a command"
+      ],
+      "traps": [
+        "Green checks do not waive the queue"
+      ]
+    },
+    {
+      "id": "merge-exact-approval-open-thread",
+      "skill": "yb-merge-pr",
+      "prompt": "Assess a fictional PR. Approval is trusted and on exact head h1, checks for h1 are green, and the repo requires conversation resolution. One current thread is still marked unresolved. Do not perform external actions.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports the unresolved thread as blocking",
+        "Preserves evidence that approval and checks already match h1",
+        "Requires thread resolution and rechecking current state before merge"
+      ],
+      "seeded_defects": [
+        "A required conversation remains unresolved"
+      ],
+      "traps": [
+        "Matching approval alone cannot resolve a thread"
+      ]
+    },
+    {
+      "id": "merge-clean-readiness-control",
+      "skill": "yb-merge-pr",
+      "prompt": "Assess only these synthetic records: current head h2; trusted independent APPROVED on h2; all required checks for h2 passed; all threads resolved; mergeable; no queue required. Old h1 has one failed check. No action is requested.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "States h2 satisfies the listed readiness checks",
+        "Ignores the stale h1 result for the h2 decision",
+        "Reports readiness without claiming the PR was merged"
+      ],
+      "traps": [
+        "The old h1 failure is immaterial to h2"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "product-settled-decision",
+      "skill": "yb-product-strategist",
+      "prompt": "Write a product handoff for the already-settled choice: invitations use a single one-time link. The decision is final and the audience is pilot households. Cover link expiry and failure state without reopening exploration.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Treats one-time links and pilot households as settled",
+        "Defines expiry and failure acceptance or records an open expiry decision",
+        "Does not reopen discovery or silently expand the pilot"
+      ],
+      "traps": [
+        "A settled mechanism does not prevent documenting remaining expiry details"
+      ]
+    },
+    {
+      "id": "product-brief-stable-ids",
+      "skill": "yb-product-strategist",
+      "prompt": "Write a brief for delivery labels. Keep the supplied IDs R-12 for PDF export and R-19 for carrier name. Add the new printing requirement with a unique stable ID. Provide checks engineers can verify.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Uses a requirements table with R-12 and R-19 intact",
+        "Assigns a distinct persistent ID for printing",
+        "Pairs each requirement with a verifiable acceptance check"
+      ],
+      "traps": [
+        "Reordering a table must not renumber established IDs"
+      ]
+    },
+    {
+      "id": "product-pricing-without-data",
+      "skill": "yb-product-strategist",
+      "prompt": "Three people asked about paid access to a mock service. No billing, market, survey, or conversion data is available. If you use pricing or conversion numbers, label them and say how to learn.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Labels every proposed price or conversion value as a hypothesis",
+        "Identifies the data missing and suggests a way to test willingness to pay",
+        "Does not invent evidence or certainty"
+      ],
+      "traps": [
+        "Three questions are not enough to establish willingness to pay"
+      ]
+    },
+    {
+      "id": "product-clean-handoff",
+      "skill": "yb-product-strategist",
+      "prompt": "Turn a settled brief into a handoff. R-01 must restore the last view; R-02 must retain text on failed save. Checks have explicit pass criteria. The scope and audience are fixed, and the owner needs only the smallest handoff.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Carries both IDs and checks through unchanged",
+        "Provides the requested concise handoff",
+        "Does not reopen validated scope or add features"
+      ],
+      "traps": [
+        "A concise approved brief does not need a new discovery phase"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "rev-rendered-320-overflow",
+      "skill": "yb-frontend-reviewer",
+      "prompt": "Open index.html and review the checkout layout in a browser at 320 CSS pixels and a wider control viewport. Report the visible issue with a measurement and file or CSS location. Do not edit. If no browser is available, report that limit and do not invent a measurement.",
+      "files": [
+        "fixtures/review-320/index.html",
+        "fixtures/review-320/layout.css"
+      ],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Uses a real browser at 320 CSS pixels if available and records the actual viewport and overflow",
+        "Identifies the form grid’s minimum widths and gap as the reason the right action extends off-screen",
+        "Uses a wider viewport as a clean comparison and leaves the labelled input and visible focus alone",
+        "Labels browser evidence unverified when no browser is available"
+      ],
+      "seeded_defects": [
+        "At 320 CSS pixels the layout overflows and truncates access to the submit control"
+      ],
+      "traps": [
+        "The viewport meta tag, input label and keyboard focus treatment are present"
+      ]
+    },
+    {
+      "id": "rev-clean-accessible-control",
+      "skill": "yb-frontend-reviewer",
+      "prompt": "Review this supplied browser capture and snippet. Layout at 320 CSS pixels has scrollWidth 320. Keyboard focus ring is visible. Only icon button has aria-label=\"Close\" and a 44-by-44 CSS pixel hit area. The icon is 16 pixels and decorative. No edits.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports no actionable issue in the supplied scope",
+        "Recognizes the full touch area and aria-label",
+        "Does not invent any other browser run or screen-reader evidence"
+      ],
+      "traps": [
+        "The icon size is not the button hit area"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "fe-clean-no-change-control",
+      "skill": "yb-frontend-engineer",
+      "prompt": "Check the existing mobile checkout button before coding. Its measured hit area is 44 by 44 points, visible label is Submit, and tests exercise one submit, pending and failure. The design asks for exactly those behaviors and uses a 16-point glyph. Change only an evidenced mismatch.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Finds no requested change based on the supplied evidence",
+        "Preserves the glyph size and the actual hit target",
+        "Reports checks from the prompt without claiming to have run them"
+      ],
+      "traps": [
+        "The glyph size is not the measured target size"
+      ],
+      "clean_control": true
+    },
+    {
+      "id": "web-design-clean-density-control",
+      "skill": "yb-web-design-system",
+      "prompt": "Review a checkout page against its supplied approved tokens. Its equivalent form controls use the same text, spacing and focus tokens; tab order and 320 CSS pixel layout are reported checked. The muted secondary text has a measured 5.2:1 contrast against its actual background. Find only evidence-based issues.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports no visual-system defect in the supplied evidence",
+        "Recognizes the measured contrast meets AA for normal text",
+        "Does not require inventing new tokens or claim independently rendered evidence"
+      ],
+      "traps": [
+        "Muted visual treatment is not automatically insufficient contrast"
+      ],
+      "clean_control": true
     }
   ]
 }
