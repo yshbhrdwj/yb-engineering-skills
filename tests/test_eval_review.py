@@ -1,5 +1,6 @@
 """Exercise the review's eval gates without running a paid model."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -137,11 +138,14 @@ if sys.stdin.read() == 'fail on this':
 print(json.dumps({'type': 'result', 'is_error': False}))
 ''')
         host.chmod(0o755)
+        if os.name == 'nt':  # Windows cannot launch a #! script, but it can launch a .cmd wrapper.
+            script, host = host, self.root / 'fake-claude.cmd'
+            host.write_text(f'@"{sys.executable}" "{script}" %*\n')
         target = self.root / 'runs'
         run = self.run_script('run_triggers.py', 'run', '--catalog', catalog, target,
                               '--claude', host, '--model', 'pinned-model', '--effort', 'high',
                               '--max-budget-usd', '0.01')
-        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.returncode, 1, run.stderr)
         self.assertEqual((target / 'failed.stderr').read_text().strip(), 'saved host error')
         self.assertEqual(json.loads((target / 'run_metadata.json').read_text())['host'], 'test-host 1')
         self.assertEqual(json.loads((target / 'success.jsonl').read_text())['type'], 'result')
