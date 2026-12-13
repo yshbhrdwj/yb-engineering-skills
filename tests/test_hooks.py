@@ -57,7 +57,11 @@ from pathlib import Path
 f=json.loads(Path(os.environ['MOCK_FIXTURE']).read_text())
 a=sys.argv[1:]
 with open(os.environ['MOCK_LOG'],'a') as log:log.write(json.dumps(a)+'\n')
-if a[:2]==['api','graphql']:
+if a[0]=='api' and any(x.startswith('orgs/') for x in a):
+ if f.get('fail')=='team':print('HTTP 403',file=sys.stderr);sys.exit(1)
+ path=next(x for x in a if x.startswith('orgs/')).split('?')[0]
+ print(''.join(json.dumps(p) for p in f['teams'][path]));sys.exit(0)
+elif a[:2]==['api','graphql']:
  stage='graphql';pr=f['pr']
  # Match the API selection contract: unrequested actor types are not returned.
  if '__typename' not in next((x for x in a if x.startswith('query=')), ''):
@@ -439,6 +443,138 @@ print(json.dumps(out))
         self.run_hook(code=2)
         self.assertEqual(self.calls(), [])
 
+    def test_direct_api_merges_are_blocked_without_network(self):
+        mutation = "mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }"
+        for command in ("gh api -X PUT repos/o/r/pulls/1/merge",
+                        "gh api --method=PUT /repos/o/r/pulls/1/merge -f merge_method=squash",
+                        "gh api -iXPUT 'repos/{owner}/{repo}/pulls/1/merge'",
+                        "gh api -X PUT repos/o/r/pulls/$PR/merge",
+                        "gh api --hostname example.com -X PUT https://example.com/api/v3/repos/o/r/pulls/1/merge",
+                        f"gh api graphql -f query='{mutation}'",
+                        "gh api graphql -f query='mutation {\n enablePullRequestAutoMerge(input: {}) { clientMutationId }\n}'",
+                        "echo ok && gh api -X PUT repos/o/r/pulls/1/merge",
+                        "bash -c 'gh api -X PUT repos/o/r/pulls/1/merge'",
+                        "echo $(gh api -X PUT repos/o/r/pulls/1/merge)",
+                        "GH_HOST=example.com gh api -X PUT repos/o/r/pulls/1/merge"):
+            with self.subTest(command=command):
+                result = self.run_hook(command, code=2)
+                self.assertIn("direct API merges are not guarded; use gh pr merge", result.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_other_api_calls_and_merge_prose_are_allowed(self):
+        for command in ("gh api repos/o/r/pulls/1", "gh api repos/o/r/pulls/1/reviews --paginate",
+                        "gh api repos/o/r/issues/1/comments -f body='see /pulls/1/merge and mergePullRequest'",
+                        "gh api graphql -f query='query { viewer { login } }'",
+                        "echo 'gh api -X PUT repos/o/r/pulls/1/merge'"):
+            with self.subTest(command=command):
+                self.run_hook(command)
+        self.assertEqual(self.calls(), [])
+
+    def test_line_continuations_cannot_hide_a_merge(self):
+        for command in ("gh api \\\n  --method PUT \\\n  /repos/o/r/pulls/1/merge \\\n  -f merge_method=squash",
+                        "gh api -X PUT \\\n  repos/o/r/pulls/1/merge",
+                        "gh api graphql \\\n  -f query='mutation { mergePullRequest(input:{}){clientMutationId} }'",
+                        "gh api -X PUT repos/o/r/pu\\\nlls/1/merge",
+                        "gh pr \\\n merge 7 --admin"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+        self.run_hook(f"gh pr merge 7 \\\n  --squash \\\n  --match-head-commit {HEAD}")
+
+    def test_loops_conditionals_groups_and_redirections_cannot_hide_a_merge(self):
+        api = "gh api -X PUT repos/o/r/pulls/1/merge"
+        for command in ("for p in 7; do gh pr merge $p --admin; done", f"if true; then {api}; fi",
+                        "while true; do gh pr merge 7; break; done", "if gh pr merge 7; then echo; fi",
+                        f"{{ {api}; }}", f"! {api}", f">out {api}", f"2>&1 {api}", f"x() {{ {api}; }}; x",
+                        "gh api -X PUT >out repos/o/r/pulls/1/merge", ">out gh pr merge 7 --admin",
+                        f"echo x |>out {api}", "! gh pr merge 7 --admin"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+        for command in ("for f in a b; do echo gh pr merge; done", "echo '>' gh pr merge",
+                        "gh api repos/o/r/pulls/1 > merge.json", "if true; then echo ok; fi"):
+            with self.subTest(command=command):
+                self.run_hook(command)
+
+    def test_command_runners_cannot_hide_a_merge(self):
+        merge = "gh pr merge 7 --admin"
+        api = "gh api -X PUT repos/o/r/pulls/1/merge"
+        runners = ("timeout 60 {}", "timeout -k 5 --signal KILL 60 {}", "timeout -vs KILL 60 {}",
+                   "nice {}", "nice -n 5 {}", "nice --adjustment 5 {}", "stdbuf -oL {}", "stdbuf -o L -e0 {}",
+                   "setsid {}", "setsid -w {}", "builtin command {}", "echo 7 | xargs {}",
+                   "echo 7 | xargs -0n 1 {}", "echo 7 | xargs --max-args 1 {}", "echo 7 | xargs -I{{}} {}",
+                   "find . -maxdepth 0 -exec {} \\;", "find . -maxdepth 0 -execdir {} {{}} +",
+                   "find . -exec true \\; -exec {} \\;", "function f {{ {}; }}; f", "coproc gate {{ {}; }}",
+                   "/usr/bin/timeout 60 nice {}", "env -iS '{}'", "sudo -D /tmp {}")
+        for runner in runners:
+            with self.subTest(runner=runner):
+                self.run_hook(runner.format(merge), code=2)
+                result = self.run_hook(runner.format(api), code=2)
+                self.assertIn("direct API merges are not guarded; use gh pr merge", result.stderr)
+        self.assertEqual(self.calls(), [])
+        for command in ("timeout 60 echo gh pr merge", "nice -n 5 echo gh pr merge",
+                        "echo 7 | xargs echo gh pr merge", "find . -name gh", "find . -exec echo gh pr merge \\;",
+                        "timeout 60 gh pr view 7", "function f { echo gh pr merge; }; f"):
+            with self.subTest(command=command):
+                self.run_hook(command)
+        self.assertEqual(self.calls(), [])
+
+    def test_unreadable_commands_and_other_server_side_merges_are_blocked(self):
+        for command in ("cat <<EOF >/dev/null\nit's done\nEOF\ngh api -X PUT repos/o/r/pulls/1/merge",
+                        "gh api -X POST repos/o/r/merges -f base=main -f head=topic",
+                        "gh api repos/{owner}/{repo}/merges -f base=main -f head=topic",
+                        "gh api graphql -f query='mutation { mergeBranch(input:{}){clientMutationId} }'",
+                        "gh api graphql -f query='mutation { enqueuePullRequest(input:{}){clientMutationId} }'"):
+            with self.subTest(command=command):
+                self.run_hook(command, code=2)
+        self.assertEqual(self.calls(), [])
+
+    def team_config(self, teams=("acme/release",), reviewers=None):
+        config = {"trusted_teams": list(teams)}
+        if reviewers is not None:
+            config["trusted_reviewers"] = reviewers
+        (self.repo / ".claude/yb-hooks.json").write_text(json.dumps(config))
+
+    def team_calls(self):
+        return [call for call in self.calls() if any(arg.startswith("orgs/") for arg in call)]
+
+    def test_trusted_team_member_approval_allows_merge_and_reads_every_page_once(self):
+        self.team_config(teams=("acme/release", "Acme/Release"))
+        self.data["pr"]["reviews"]["nodes"][0]["author"] = {"__typename": "User", "login": "Second"}
+        self.data["teams"] = {"orgs/acme/teams/release/members": [
+            [{"login": "first", "type": "User"}], [{"login": "second", "type": "User"}]]}
+        self.run_hook()
+        self.assertEqual(len(self.team_calls()), 1)
+        self.assertIn("--paginate", self.team_calls()[0])
+        self.assertIn("github.com", self.team_calls()[0])
+
+    def test_non_members_bots_and_self_approval_do_not_pass_through_a_team(self):
+        self.team_config()
+        self.data["teams"] = {"orgs/acme/teams/release/members": [
+            [{"login": "author", "type": "User"}, {"login": "trusted", "type": "User"}]]}
+        for actor in ({"__typename": "User", "login": "stranger"}, {"__typename": "User", "login": "author"},
+                      {"__typename": "Bot", "login": "trusted[bot]"}):
+            with self.subTest(actor=actor):
+                self.data["pr"]["reviews"]["nodes"][0]["author"] = actor
+                self.assertIn("no trusted non-author", self.run_hook(code=2).stderr)
+
+    def test_unreadable_or_malformed_team_evidence_blocks_even_with_a_listed_approver(self):
+        self.team_config(reviewers=["trusted[bot]"])
+        self.data["fail"] = "team"
+        self.run_hook(code=2)
+        self.data.pop("fail")
+        for pages in ([{"message": "Not Found"}], [["not-a-member"]], []):
+            with self.subTest(pages=pages):
+                self.data["teams"] = {"orgs/acme/teams/release/members": pages}
+                self.run_hook(code=2)
+
+    def test_malformed_team_names_block_before_network(self):
+        for teams in (["acme"], ["acme/release/extra"], ["acme/.."], ["../release"], [7], "acme/release"):
+            with self.subTest(teams=teams):
+                (self.repo / ".claude/yb-hooks.json").write_text(json.dumps({"trusted_teams": teams}))
+                self.assertIn("trusted_teams", self.run_hook(code=2).stderr)
+        self.assertEqual(self.calls(), [])
+
     def test_only_unambiguous_positive_ascii_pr_numbers_are_supported(self):
         for target in ("0", "007", "٧", "７"):
             with self.subTest(target=target):
@@ -512,6 +648,54 @@ class StopHookTests(unittest.TestCase):
         self.git("add", "new.txt")
         self.run_hook()
         self.assertEqual(self.count(), 4)
+
+    def test_retry_after_a_failure_warns_the_user_without_rerunning_or_blocking(self):
+        self.write_check("exit 1")
+        first = self.run_hook(code=2)
+        self.assertIn("your final message must state the failure and the command", first.stderr)
+        retry = self.run_hook(stop_hook_active=True)
+        self.assertEqual(self.count(), 1)
+        message = json.loads(retry.stdout)["systemMessage"]
+        self.assertIn("failed", message)
+        self.assertIn(".claude/yb-check.sh", message)
+        self.write_check()
+        self.run_hook()
+        self.assertEqual(self.run_hook(stop_hook_active=True).stdout, "")
+
+    def test_retry_after_a_timeout_warns_the_user(self):
+        self.write_check("sleep 20\nexit 0")
+        (self.repo / ".claude/yb-hooks.json").write_text('{"check_timeout_seconds":1}')
+        self.assertIn("your final message must state", self.run_hook(code=2).stderr)
+        self.assertIn("systemMessage", self.run_hook(stop_hook_active=True).stdout)
+
+    @unittest.skipIf(os.name == "nt", "shebang execution is POSIX only")
+    def test_retry_after_a_check_that_could_not_start_warns_the_user(self):
+        self.check.write_text("#!/no/such/shell\n")
+        self.assertIn("cannot execute", self.run_hook(code=2).stderr)
+        self.assertIn("systemMessage", self.run_hook(stop_hook_active=True).stdout)
+
+    def test_retry_without_a_failed_check_is_silent(self):
+        for extra in ({}, {"cwd": str(self.root)}, {"cwd": None}, {"session_id": ""}):
+            with self.subTest(extra=extra):
+                result = self.run_hook(stop_hook_active=True, **extra)
+                self.assertEqual((result.stdout, result.stderr), ("", ""))
+
+    def test_large_untracked_files_are_tracked_by_size_and_mtime_not_content(self):
+        large = self.repo / "recording.bin"
+        large.write_bytes(b"a" * (1024 * 1024 + 1))
+        os.utime(large, ns=(1_000_000_000, 1_000_000_000))
+        self.run_hook()
+        large.write_bytes(b"b" * (1024 * 1024 + 1))
+        os.utime(large, ns=(1_000_000_000, 1_000_000_000))
+        self.run_hook()
+        self.assertEqual(self.count(), 1)  # Documented trade-off: same size and mtime.
+        os.utime(large, ns=(2_000_000_000, 2_000_000_000))
+        self.run_hook()
+        self.assertEqual(self.count(), 2)
+        large.write_bytes(b"b" * (1024 * 1024 + 2))
+        os.utime(large, ns=(2_000_000_000, 2_000_000_000))
+        self.run_hook()
+        self.assertEqual(self.count(), 3)
 
     def test_failed_run_is_never_cached_and_clears_prior_success(self):
         self.write_check("exit 1")

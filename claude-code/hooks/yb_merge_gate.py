@@ -15,6 +15,32 @@ from urllib.parse import urlsplit
 TIMEOUT = 15
 SHA = re.compile(r"[0-9a-fA-F]{40}")
 REPOSITORY = re.compile(r"(?:(?P<host>[a-zA-Z0-9.-]+)/)?(?P<owner>[A-Za-z0-9_.-]+)/(?P<name>[A-Za-z0-9_.-]+)")
+TEAM = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_-]+")
+# REST endpoints and GraphQL mutations that put code on a branch without `gh pr merge`.
+API_MERGE_PATH = re.compile(r"(?:^|/)(?:pulls/[^/]+/merge|repos/(?:[^/]+/){1,2}merges)(?![\w-])")
+MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch")
+API_MERGE_MESSAGE = "direct API merges are not guarded; use gh pr merge"
+# A redirection, possibly glued to a preceding control operator, at the end of an operator token.
+REDIRECTION = re.compile(r"(?:&>>|&>|<<<|<<-|<<|<>|>\||>>|>&|<&|<|>)$")
+# Words that can precede a command in loops, conditionals and groups.
+SHELL_KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "coproc"}
+# Commands that run the command named after their own options, with the options that take a value.
+RUNNERS = {
+    "builtin": (), "nohup": (), "setsid": (),
+    "env": ("-u", "-C", "-P", "--unset", "--chdir"),
+    "exec": ("-a",),
+    "nice": ("-n", "--adjustment"),
+    "stdbuf": ("-i", "-o", "-e", "--input", "--output", "--error"),
+    "sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-r", "-t", "-U", "--user", "--group",
+             "--host", "--prompt", "--chdir", "--chroot", "--role", "--type", "--other-user"),
+    "time": ("-f", "-o", "--format", "--output"),
+    "timeout": ("-s", "-k", "--signal", "--kill-after"),
+    "xargs": ("-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-s", "-S", "--arg-file", "--delimiter",
+              "--max-args", "--max-procs", "--max-chars", "--process-slot-var"),
+}
+FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
+API_VALUE_FLAGS = {"--method", "--header", "--raw-field", "--field", "--jq", "--template",
+                   "--preview", "--hostname", "--input", "--cache"}
 QUERY = """query($owner:String!,$name:String!,$number:Int!) {
  repository(owner:$owner,name:$name) { pullRequest(number:$number) {
  number state isDraft headRefOid mergeable mergeStateStatus author { __typename login }
@@ -36,11 +62,43 @@ def command_tokens(command):
     return list(lexer)
 
 
+def reject_api_merge(args):
+    """Block `gh api` calls that merge a PR; only `gh pr merge` is verified."""
+    endpoint, index = "", 0
+    while index < len(args):
+        token = args[index]
+        if token in API_VALUE_FLAGS or re.fullmatch(r"-i*[XHfFqtp]", token):
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            endpoint = token
+            break
+    graphql = endpoint.rstrip("/").endswith("graphql")
+    if API_MERGE_PATH.search(endpoint) or (graphql and any(MERGE_MUTATION.search(x) for x in args)):
+        raise Block(API_MERGE_MESSAGE)
+
+
+def takes_next(option, value_flags):
+    """Whether this option's value is the following word; short options may be clustered."""
+    if option.startswith("--"):
+        return option in value_flags
+    for position, letter in enumerate(option[1:], 1):
+        if "-" + letter in value_flags:
+            return position == len(option) - 1
+    return False
+
+
 def gh_merge(tokens):
     """Find merge only in command position, including common wrappers."""
     remaining = list(tokens)
-    while remaining and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0]):
-        remaining.pop(0)
+    while remaining:
+        if remaining[0] == "function" or (remaining[0] == "coproc" and remaining[2:3] == ["{"]):
+            del remaining[:2]  # The name; the body follows.
+        elif remaining[0] in SHELL_KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", remaining[0]):
+            remaining.pop(0)
+        else:
+            break
     if not remaining:
         return False
     executable = Path(remaining[0]).name
@@ -66,35 +124,33 @@ def gh_merge(tokens):
                 continue
             break
         return gh_merge(remaining[index:])
-    if executable in {"exec", "sudo", "env", "nohup", "time"}:
+    if executable in RUNNERS:
         index = 1
-        value_flags = {
-            "env": {"-u", "--unset", "-C", "--chdir"}, "exec": {"-a"},
-            "sudo": {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C"},
-            "time": {"-f", "--format", "-o", "--output"},
-        }.get(executable, set())
         while index < len(remaining):
             token = remaining[index]
             if executable == "env":
-                split_value, following = None, index + 1
-                if token in {"-S", "--split-string"} and index + 1 < len(remaining):
-                    split_value, following = remaining[index + 1], index + 2
-                elif token.startswith("--split-string="):
-                    split_value = token.split("=", 1)[1]
-                elif token.startswith("-S") and len(token) > 2:
-                    split_value = token[2:]
-                if split_value is not None:
-                    split_tokens = command_tokens(strip_shell_comments(split_value))
+                split = re.fullmatch(r"(?:-[iv0]*S|--split-string(?:=|$))(.*)", token, re.DOTALL)
+                if split:
+                    value, following = split[1], index + 1
+                    if not value and following < len(remaining):
+                        value, following = remaining[following], following + 1
+                    split_tokens = command_tokens(strip_shell_comments(value))
                     # env reparses split tokens as its own options/assignments
                     # before choosing the executable; trailing argv is retained.
                     return gh_merge(["env", *split_tokens, *remaining[following:]])
-            if token in value_flags:
-                index += 2
-            elif token.startswith("-") or re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", token):
+            if token.startswith("-"):
+                index += 2 if takes_next(token, RUNNERS[executable]) else 1
+            elif re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*=.*", token):
                 index += 1
             else:
-                return gh_merge(remaining[index:])
-        return False
+                break
+        if executable == "timeout":
+            index += 1  # The duration.
+        return gh_merge(remaining[index:])
+    # An escaped ";" looks like a separator here, so a later find action can start a segment.
+    if executable == "find" or remaining[0].startswith("-"):
+        return any(gh_merge(remaining[index + 1:]) for index, token in enumerate(remaining)
+                   if token in FIND_ACTIONS and not "".join(remaining[index + 1:index + 2]).startswith("-"))
     if executable == "eval":
         return contains_merge(command_tokens(strip_shell_comments(" ".join(remaining[1:]))))
     if executable != "gh":
@@ -107,6 +163,9 @@ def gh_merge(tokens):
             i += 1
         else:
             break
+    if i < len(remaining) and remaining[i] == "api":
+        reject_api_merge(remaining[i + 1:])
+        return False
     if i < len(remaining) and remaining[i] == "pr":
         j = i + 1
         while j < len(remaining):
@@ -122,15 +181,30 @@ def gh_merge(tokens):
 
 
 def contains_merge(tokens):
-    segment = []
+    segment, target = [], False
     for token in tokens + [";"]:
         if token and all(c in ";&|()<>\n" for c in token):
-            if gh_merge(segment):
-                return True
-            segment = []
+            redirection = REDIRECTION.search(token)
+            if token[:redirection.start()] if redirection else token:
+                if gh_merge(segment):
+                    return True
+                segment = []
+            elif segment and segment[-1].isdigit():
+                segment.pop()  # The file descriptor of this redirection.
+            target = bool(redirection)
+        elif target:
+            target = False  # A redirection target is not part of the command.
         else:
             segment.append(token)
     return False
+
+
+def check_unreadable(command):
+    """Fail closed on an API merge in text the tokenizer cannot read."""
+    if re.search(r"\bgh\b.*\bapi\b", command, re.DOTALL) and (
+            re.search(r"pulls/[^/\s]+/merge(?![\w-])|repos/[^\s]+/merges(?![\w-])", command)
+            or MERGE_MUTATION.search(command)):
+        raise Block(API_MERGE_MESSAGE)
 
 
 def strip_shell_comments(command):
@@ -139,8 +213,9 @@ def strip_shell_comments(command):
     while index < len(command):
         char = command[index]
         if char == "\\" and quote != "'" and index + 1 < len(command):
-            output.append(command[index:index + 2])
+            # The shell removes a backslash-newline pair and joins the two lines.
             if command[index + 1] != "\n":
+                output.append(command[index:index + 2])
                 word_start = False  # Escaped whitespace belongs to the current word.
             index += 2
             continue
@@ -235,6 +310,7 @@ def substitution_contains_merge(command):
                 if contains_merge(command_tokens(inner)) or substitution_contains_merge(inner):
                     return True
             except ValueError:
+                check_unreadable(inner)
                 if re.search(r"\bgh\b.*\bpr\s+merge\b", inner):
                     return True
             index = end + 1
@@ -252,6 +328,7 @@ def substitution_contains_merge(command):
                 if contains_merge(command_tokens(inner)) or substitution_contains_merge(inner):
                     return True
             except ValueError:
+                check_unreadable(inner)
                 if re.search(r"\bgh\b.*\bpr\s+merge\b", inner):
                     return True
             index = end
@@ -267,6 +344,7 @@ def parse_command(command, environment):
     try:
         tokens = command_tokens(command.strip())
     except ValueError:
+        check_unreadable(command)
         if re.search(r"\bgh\b.*\bpr\s+merge\b", command):
             raise Block("cannot parse the merge command; use one direct gh pr merge command")
         return None
@@ -352,7 +430,18 @@ def parse_command(command, environment):
     return target, repo, pin.lower(), env
 
 
-def run_gh(args, cwd, env, *, allow_no_checks=False):
+def json_pages(text):
+    """Decode the back-to-back JSON documents printed by `gh api --paginate`."""
+    decoder, pages, index, text = json.JSONDecoder(), [], 0, text.strip()
+    while index < len(text):
+        page, index = decoder.raw_decode(text, index)
+        pages.append(page)
+        while index < len(text) and text[index].isspace():
+            index += 1
+    return pages
+
+
+def run_gh(args, cwd, env, *, allow_no_checks=False, paginated=False):
     try:
         result = subprocess.run(["gh", *args], cwd=cwd, env=env, text=True,
                                 capture_output=True, timeout=TIMEOUT, check=False)
@@ -364,7 +453,7 @@ def run_gh(args, cwd, env, *, allow_no_checks=False):
             return []
         raise Block("GitHub evidence lookup failed; check gh authentication, target and network")
     try:
-        return json.loads(result.stdout)
+        return json_pages(result.stdout) if paginated else json.loads(result.stdout)
     except (ValueError, TypeError) as exc:
         raise Block("GitHub returned incomplete or invalid evidence") from exc
 
@@ -404,10 +493,29 @@ def config_for(cwd):
         raise Block("configure trusted_reviewers in .claude/yb-hooks.json before merging") from exc
     if not isinstance(config, dict):
         raise Block("hook configuration must be a JSON object")
-    reviewers = config.get("trusted_reviewers")
-    if not isinstance(reviewers, list) or not reviewers or any(not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\[bot\])?", x) for x in reviewers):
+    reviewers, teams = config.get("trusted_reviewers", []), config.get("trusted_teams", [])
+    if not isinstance(reviewers, list) or any(not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\[bot\])?", x) for x in reviewers):
         raise Block("trusted_reviewers must list exact approved GitHub account logins")
-    return {x.casefold() for x in reviewers}
+    if not isinstance(teams, list) or any(not isinstance(x, str) or not TEAM.fullmatch(x) for x in teams):
+        raise Block('trusted_teams must list teams as "org/team-slug"')
+    if not reviewers and not teams:
+        raise Block("trusted_reviewers or trusted_teams must name at least one approver")
+    return {x.casefold() for x in reviewers}, list(dict.fromkeys(x.casefold() for x in teams))
+
+
+def team_members(teams, host, cwd, env):
+    """Logins of the human members of each trusted team, read once per hook run."""
+    members = set()
+    for team in teams:
+        org, slug = team.split("/")
+        pages = run_gh(["api", "--hostname", host, "--paginate",
+                        f"orgs/{org}/teams/{slug}/members?per_page=100"], cwd, env, paginated=True)
+        if not pages or any(not isinstance(page, list) or any(not isinstance(x, dict) for x in page)
+                            for page in pages):
+            raise Block(f"GitHub returned incomplete members for team {team}")
+        members.update(actor_identity({"__typename": "User", "login": x.get("login")})
+                       for page in pages for x in page if x.get("type") == "User")
+    return members
 
 
 def actor_identity(actor):
@@ -498,7 +606,7 @@ def gate(payload, environment=None):
     cwd = payload.get("cwd")
     if not cwd or not Path(cwd).is_dir():
         raise Block("a valid working directory is required")
-    trusted = config_for(cwd)
+    trusted, teams = config_for(cwd)
     default_host = env.get("GH_HOST", "github.com")
     if not re.fullmatch(r"[A-Za-z0-9.-]+", default_host):
         raise Block("GH_HOST must be a hostname")
@@ -532,7 +640,7 @@ def gate(payload, environment=None):
     pr = (response.get("data", {}).get("repository") or {}).get("pullRequest")
     if not isinstance(pr, dict) or pr.get("number") != number:
         raise Block("GitHub returned a different or missing PR")
-    validate_evidence(pr, trusted, pin)
+    validate_evidence(pr, trusted | team_members(teams, host, cwd, env), pin)
     checks = run_gh(["pr", "checks", str(number), "--repo", full_repo, "--required", "--json", "name,state,bucket"], cwd, env, allow_no_checks=True)
     if not isinstance(checks, list) or any(x.get("bucket") not in {"pass", "skipping"} for x in checks):
         raise Block("required CI checks must pass before merging")
