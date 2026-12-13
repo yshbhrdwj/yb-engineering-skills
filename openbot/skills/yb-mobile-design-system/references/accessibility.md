@@ -1,6 +1,6 @@
 # Accessibility
 
-Accessibility is a design input in every mode. Label requirement strength accurately: WCAG 2.2 AA is the common technical benchmark; legal duties depend on jurisdiction and sector (for example the European Accessibility Act for covered services since June 2025); platform guidance adds recommendations.
+Accessibility is a design input in every mode. WCAG 2.2 AA is the common technical benchmark; legal duties depend on jurisdiction and sector (for example the European Accessibility Act for covered services since June 2025); platform guidance adds recommendations.
 
 ## Requirement map
 
@@ -29,7 +29,7 @@ WCAG was written for web content; WCAG2ICT guidance maps it to native apps. Stat
 ## Text scaling
 
 - Test the largest standard size and the largest accessibility size (iOS AX5; Android 200%). Primary content must remain readable without truncation or overlap.
-- Switch layouts at large sizes: stack horizontal rows, move secondary metadata below titles, let buttons grow in height, allow multi-line navigation titles, and make cards scroll rather than clip.
+- Switch layouts at large sizes as in [Adaptive layout](adaptive-layout.md#decide-the-response).
 - Cap scaling only for elements that cannot reflow and remain readable at the cap; never cap body text.
 
 ## Screen readers
@@ -43,7 +43,7 @@ WCAG was written for web content; WCAG2ICT guidance maps it to native apps. Stat
 ## Motor and touch
 
 - Target sizes and spacing per [Common thresholds](../SKILL.md#common-thresholds); primary actions reachable without precision gestures.
-- Every gesture has a visible alternative; time limits can be extended or disabled.
+- Gesture alternatives: [Gestures](interaction-motion.md#gestures). Time limits can be extended or disabled.
 - One-handed use: place frequent and primary actions in the lower part of the screen on phones; avoid critical actions only in top corners (Heuristic).
 - Support external keyboards and switch access focus order on tablets.
 
@@ -58,10 +58,12 @@ Plain language, one primary action per step, visible progress in multistep flows
 ## Localization
 
 - Allow 30–40% text expansion for languages such as German and Finnish; avoid fixed-width labels.
-- Support right-to-left layouts with logical leading/trailing properties; mirror directional icons only.
+- Support right-to-left layouts with logical leading and trailing properties; mirror directional icons only.
 - Format dates, numbers, currency, and units with locale APIs; avoid concatenated sentences.
 
 ## Defects to detect
+
+Label each with its criterion from the requirement map; items with none are Heuristic.
 
 Icon-only buttons without names; rows read as five separate fragments; focus left behind a sheet; errors only in color or only visual; text clipped at large sizes; global font-scale caps; swipe-only actions; fixed-height buttons; placeholder-only labels; status changes that are silent to screen readers.
 

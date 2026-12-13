@@ -8,7 +8,7 @@ Search once, batched:
 
 | Evidence | Indicates |
 | --- | --- |
-| `react-native` or `expo` in `package.json`, `app.json`/`app.config.*`, `ios/` and `android/` | React Native or Expo; `react-native-web` or a `web` platform/script adds a browser target |
+| `react-native` or `expo` in `package.json`, `app.json`/`app.config.*`, `ios/` and `android/` | React Native or Expo; `react-native-web` or a `web` platform or script adds a browser target |
 | `pubspec.yaml` | Flutter |
 | `*.xcodeproj`, `Package.swift`, SwiftUI imports | Native iOS |
 | `build.gradle(.kts)` with Compose imports | Native Android |
@@ -19,18 +19,18 @@ Search once, batched:
 
 Apply in order; the first input that settles it wins: the requested deliverable, the target runtime, the affected client in a monorepo (scope reads and checks to it), existing architecture, then framework evidence.
 
-- An Expo or React Native app targeting iOS/Android leads with mobile authority. An Expo Web or `react-native-web` screen used in browsers also takes web interaction and accessibility rules: keyboard, focus, URLs, semantics.
+- An Expo or React Native app targeting iOS or Android leads with mobile authority. An Expo Web or `react-native-web` screen used in browsers also takes web interaction and accessibility rules: keyboard, focus, URLs, semantics.
 - Load one authority. Consult both only for a genuinely cross-platform decision, such as a token or component shared by web and native clients, and say why.
 - For an unrecognized framework, say what was found and follow project conventions; ask only when the choice changes the result. Never invent framework support.
 
 ## Design authority
 
-| Platform | Consult | If absent |
+| Platform | Project design authority (`DESIGN.md`, token files) | Fallback where the project is silent |
 | --- | --- | --- |
-| Web | `yb-web-design-system` | Project design document (`DESIGN.md` or design-system docs), token/theme files, existing components |
-| Native mobile | `yb-mobile-design-system` | The same project sources |
+| Web | `DESIGN.md` or design-system docs, token and theme files, existing components | `yb-web-design-system` |
+| Native mobile | The same project sources | `yb-mobile-design-system` |
 
-Confirm the skill is installed (host skill list or skills folder) before relying on it. If absent, say so in one line and use project sources; never describe what an unread skill contains. An authority is consulted for direction, tokens, and component specifications, not run as an agent. Approved design decisions stay authoritative: implement them, and raise constraints or conflicts as design questions rather than silent deviations.
+Confirm a fallback skill is installed (host skill list or skills folder) before relying on it. If absent, say so in one line and use what the project has; never describe what an unread skill contains. An authority is consulted for direction, tokens, and component specifications, not run as an agent. Approved design decisions stay authoritative: implement them, and raise constraints or conflicts as design questions rather than silent deviations.
 
 ## Precedence
 

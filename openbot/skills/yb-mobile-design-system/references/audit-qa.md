@@ -8,7 +8,7 @@
 4. **Inspect** through the QA layers below, rendered when tools allow, otherwise from source with findings labeled accordingly.
 5. **Trace.** Map each issue to a token, shared component, or pattern; count affected screens instead of listing each.
 6. **Prioritize** by user impact: blocks the task or excludes users; misleads or erodes trust; slows repeated use; polish.
-7. **Report.** Findings in the format from `visual-quality.md`, a token and component correction plan, the coverage table, and outstanding checks.
+7. **Report.** Findings in the format in [SKILL.md](../SKILL.md#review-procedure), a token and component correction plan, the coverage table, and outstanding checks.
 
 ## QA layers
 
@@ -24,30 +24,28 @@ Run the layers the scope needs; a Mode 1 change usually needs layers 2, 3, and 7
 
 ## Static sweep
 
-Run before reading files one by one, over the whole scope, excluding token and theme files where noted. Every hit is a candidate: open it and confirm against tokens, authority, and context. React Native and Expo patterns (extended regular expressions; `\|` in the table is an escaped `|`, so type a plain `|` in commands):
+Run `sh <skill-folder>/scripts/sweep-mobile.sh <rn|flutter|swiftui|compose> <path>...` before reading files one by one. It prints a count and the first 3 hits per pattern; `--all` shows every hit and `--only <name>` limits patterns. On a full sweep pass the project root, so app config is checked. Every hit is a candidate: open it and confirm against tokens, authority, and context. Without a POSIX shell, search for the patterns listed in the script.
 
-| Concern | Pattern | Confirm |
-| --- | --- | --- |
-| Raw color | `#[0-9A-Fa-f]{3,8}['"]\|rgba?\(` | Outside token files, map to a role; compute contrast |
-| Raw type, space, shape | `(fontSize\|lineHeight\|letterSpacing\|fontWeight\|padding[A-Za-z]*\|margin[A-Za-z]*\|gap\|borderRadius):\s*[0-9'"]` | Matches the token scale and authority; nested radii concentric |
-| Fixed size | `(height\|maxHeight\|width):\s*[0-9]` | Does text inside clip at the largest size? |
-| Scaling caps | `allowFontScaling=\{false\}\|maxFontSizeMultiplier` | Allowed only by an accepted exception on non-reflowable text |
-| Truncation | `numberOfLines=` | Is the truncated content essential? |
-| Theme pinning | `color\.light\|useColorScheme\|Appearance` | Does every screen follow the system theme? (Guideline; [Common thresholds](../SKILL.md#common-thresholds)) |
-| Controls | `<(Pressable\|Touchable[A-Za-z]*)\|onPress=` | Role, accessible name, pressed state, target or `hitSlop` |
-| Stateful roles | `accessibilityRole="(checkbox\|switch\|radio\|tab\|togglebutton)"\|role="(checkbox\|switch\|radio\|tab)"` | `accessibilityState` reflects checked, selected, or disabled |
-| Selection | `selected\|isActive\|focused` | Shown by more than color |
-| Gestures | `Swipeable\|Gesture\.(Pan\|Fling\|LongPress)\|onLongPress\|PanResponder` | Visible alternative and undo for destructive actions |
-| Motion | `withRepeat\|Animated\.loop\|repeat` with `ReduceMotion\|useReducedMotion\|isReduceMotionEnabled` | Loops and large movements honor reduced motion |
-| Insets | `SafeAreaView\|useSafeAreaInsets\|KeyboardAvoidingView\|position:\s*'absolute'\|bottom:\s*0\|paddingBottom:\s*[0-9]` | Bottom bars, sheets, and fixed controls clear home indicator, navigation bar, and keyboard; no inset handling in a scope with bottom bars or sheets is itself a candidate |
-| Numbers | `toFixed\|toLocaleString\|Intl\.\|padStart\|tabular-nums` | Changing or compared numbers use tabular figures and locale formatting |
-| Back | `BackHandler\|gestureEnabled:\s*false\|beforeRemove` | System back and edge swipe preserved; confirm only unsaved input |
-| Inputs | `<TextInput\|placeholder=\|keyboardType\|textContentType\|autoComplete` | Visible label, keyboard type, autofill, inline errors |
-| Overlays | `<Modal\|transparent\|onRequestClose\|presentation:` | Dismissal never discards input silently; matches authority's overlay choice |
-| Icons | `@expo/vector-icons\|react-native-vector-icons\|lucide` | One family and consistent sizes |
-| Alignment | `alignItems:\s*'center'` | Rows mixing text sizes align by baseline |
-
-Example: `grep -rnE --include='*.tsx' --include='*.ts' -e 'allowFontScaling=\{false\}|maxFontSizeMultiplier' src/`. Other stacks: Flutter `Color\(0x|fontSize:|textScaler|GestureDetector|\.repeat\(`; SwiftUI `Color\(red:|\.system\(size:|\.frame\(height:|lineLimit|onLongPressGesture|repeatForever`; Compose `Color\(0x|fontSize = |\.height\(|maxLines|contentDescription = null|infiniteRepeatable`.
+| Pattern | Confirm |
+| --- | --- |
+| Raw color | Outside token files, map to a role; compute contrast |
+| Raw type, space, shape; Raw type size | Matches the token scale and authority; nested radii concentric |
+| Fixed size | Does text inside clip at the largest size? |
+| Scaling caps | Allowed only by an accepted exception on non-reflowable text |
+| Truncation | Is the truncated content essential? |
+| Theme pinning | A hit forces one appearance: is that intended? If the app ships dark appearance, do all roles follow it? (Guideline; [Common thresholds](../SKILL.md#common-thresholds)) |
+| Controls | Role, accessible name, pressed state, target or hit slop |
+| Stateful roles; Semantics; Accessibility labels; Unnamed icons and images | Name, role, and checked, selected, or disabled state exposed |
+| Selection | Shown by more than color |
+| Gestures | Visible alternative and undo for destructive actions |
+| Loops; Reduce motion handling | Loops and large movements honor reduced motion; loops with no handling hits are candidates |
+| Positioned or bottom-pinned; Inset handling | Bottom bars, sheets, and fixed controls clear home indicator, navigation bar, and keyboard; no inset handling with bottom bars or sheets is a candidate |
+| Number formatting | Changing or compared numbers use tabular figures and locale formatting |
+| Back; Dismissal blocking | System back and edge swipe preserved; confirm only unsaved input |
+| Inputs | Visible label, keyboard type, autofill, inline errors |
+| Overlays | Dismissal never discards input silently; matches the authority's overlay choice |
+| Icon sets | One family and consistent sizes |
+| Centered rows | Rows mixing text sizes align by baseline |
 
 ## Contrast computation
 
@@ -87,7 +85,7 @@ Restore changed settings afterward. Converting screenshot pixels: iOS points = p
 
 ## Coverage table
 
-| Flow / screen | Platforms | States checked | Evidence | Not checked |
+| Flow and screen | Platforms | States checked | Evidence | Not checked |
 | --- | --- | --- | --- | --- |
 
 Group full-audit findings by root cause, not by screen. Keep the report compact.

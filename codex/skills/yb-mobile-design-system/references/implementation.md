@@ -65,9 +65,11 @@ Semantic fonts (`.body`, `.headline`) and `Font.custom(_:size:relativeTo:)` for 
 
 ## Jetpack Compose
 
-`MaterialTheme(colorScheme, typography, shapes)`; `dynamicLightColorScheme`/`dynamicDarkColorScheme` with static fallback; expressive theme APIs only in versions that ship them. `enableEdgeToEdge()`, `Scaffold` inner padding, and `WindowInsets` for system bars and IME. Window size classes for adaptive layouts. `Modifier.semantics` and `minimumInteractiveComponentSize`. Predictive back through the activity/Compose back handlers.
+`MaterialTheme(colorScheme, typography, shapes)`; `dynamicLightColorScheme`/`dynamicDarkColorScheme` with static fallback; expressive theme APIs only in versions that ship them. `enableEdgeToEdge()`, `Scaffold` inner padding, and `WindowInsets` for system bars and IME. Window size classes for adaptive layouts. `Modifier.semantics` and `minimumInteractiveComponentSize`. Predictive back through the activity or Compose back handlers.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 Hardcoded sizes and colors bypassing the theme; font scaling disabled globally; JS reimplementation of native navigation that loses back gestures; `SafeAreaView` from core on Android; insets applied twice; a new styling or animation library added for one screen; platform checks scattered through components instead of tokens.
 

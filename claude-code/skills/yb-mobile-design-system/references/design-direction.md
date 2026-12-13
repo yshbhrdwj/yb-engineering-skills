@@ -35,16 +35,6 @@ Use for Mode 4 and for any exploration. Keep it to one screen of text.
 
 Two or three directions that differ on at least three dials, applied to the same one or two key screens and judged against the qualities. A palette swap is not an alternative. Recommend one and say why; do not produce concepts nobody will evaluate.
 
-## Judgment pairs
-
-- **Minimal or empty.** Minimal: every remaining element earns its place and the primary task is still obvious. Empty: hierarchy and affordances were removed with the decoration.
-- **Simple or incapable.** Simple: advanced capability is one clear step away. Incapable: it was deleted or hidden without a path.
-- **Elegant or decorated.** Elegance comes from proportion, type, and restraint; decoration adds layers that carry no meaning.
-- **Premium or luxurious.** Premium is precision, fewer and stronger moves, excellent type, and quiet confidence. Luxury styling (gold, heavy serif, dark gradients) is one possible expression and often reads as costume.
-- **Playful or childish.** Playful lives in motion, illustration, and voice over a solid structure. Childish enlarges and saturates everything and talks down to people.
-- **Consistent or monotonous.** Consistency means shared rules; composition should still vary by screen purpose so a dashboard, a detail view, and a form do not look interchangeable.
-- **Dense or cluttered.** Density is organized by alignment, type, and grouping with one clear emphasis. Clutter is competing emphasis.
-
 ## Generic patterns to challenge
 
 These often signal unconsidered or machine-generated design. Each may be right; each needs a product reason to stay. Do not report them as defects without a concrete effect on users.

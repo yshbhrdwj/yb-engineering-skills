@@ -17,7 +17,7 @@ Do not apply one universal scale. Derive roles in this order:
 - **System or custom.** System fonts (SF Pro on iOS, Roboto or the device font on Android) give optical sizing, tuned tracking, Dynamic Type metrics, complete glyph coverage, and zero load cost. Choose a custom face when identity depends on it, usually for display and headings. Body text in a custom face must justify the cost: licensing, file size, scaling, and fallback for every supported script.
 - **Roles, not sizes.** Define semantic roles (display, headline, title, body, label, caption, numeric) with size, line height, weight, tracking, and font family. Components consume roles; screens never set raw sizes.
 - **Scale.** Build roles with a deliberate ratio, often 1.125–1.25 for dense products and up to 1.333 for expressive ones (Heuristic). Five to seven roles in use on one screen is usually the ceiling before hierarchy blurs.
-- **Weight before size.** On small screens, weight and color separate levels more economically than size jumps. Use at most three weights in a product; two often suffice.
+- **Weight before size.** On small screens, weight and color separate levels more economically than size jumps. As a Heuristic, use at most three weights in a product; two often suffice.
 - **Line height.** Body 1.3–1.5× size; headings 1.1–1.3×; large display tighter (Heuristic). Scripts with tall marks (Thai, Devanagari, Vietnamese stacked diacritics) and CJK need more room; test them rather than reusing Latin values.
 - **Tracking.** System fonts apply size-specific tracking automatically. Custom fonts do not: large display sizes usually need slight negative tracking, and all-caps or small labels need slight positive tracking (Heuristic). Never track body text loosely for "airiness".
 - **Line length.** Phones rarely exceed comfortable lengths; tablets and landscape do. Constrain reading text to about 60–75 characters with readable-width guides or max widths.
@@ -25,7 +25,7 @@ Do not apply one universal scale. Derive roles in this order:
 ## Platform
 
 - **iOS.** Dynamic Type text styles (Large Title 34, Title 1 28, Title 2 22, Title 3 20, Headline 17 semibold, Body 17, Callout 16, Subheadline 15, Footnote 13, Caption 1 12, Caption 2 11 pt at the default size) scale through seven standard and five accessibility sizes. Custom fonts should map to these styles via font metrics scaling so they follow the user's setting. Avoid text below 11 pt (Guideline). SF switches optical sizes automatically; custom fonts with an optical-size axis need it set explicitly.
-- **Android.** Material 3 roles: display, headline, title, body, label, each large/medium/small (display large 57/64, headline large 32/40, title large 22/28, body large 16/24, label large 14/20, label small 11/16 sp size/line height). Use sp for text. Android 14 and later scale fonts up to 200% nonlinearly, so large text grows less than small text; never assume a fixed multiplier.
+- **Android.** Material 3 roles: display, headline, title, body, label, each large, medium, and small (display large 57/64, headline large 32/40, title large 22/28, body large 16/24, label large 14/20, label small 11/16 sp size and line height). Use sp for text. Android 14 and later scale fonts up to 200% nonlinearly, so large text grows less than small text; never assume a fixed multiplier.
 - **Both.** Respect bold-text and font-scale settings; test long localized strings, right-to-left scripts, and fallback glyphs.
 
 ## Implement
@@ -33,11 +33,13 @@ Do not apply one universal scale. Derive roles in this order:
 - Ship tokens such as `type.title.medium` with size, line height, weight, letter spacing, and family. Line height belongs in the token, not in components.
 - Custom font weights need real font files per weight on Android; requesting a weight that is not bundled produces synthetic or wrong rendering.
 - Use tabular figures for anything compared or updated in place: prices, timers, scores, tables, and charts. Right-align or decimal-align numeric columns; keep consistent precision and unit placement; format with locale-aware APIs.
-- Align mixed sizes on one line (currency symbol and amount, value and unit, icon label and count) by **baseline**, not by box center. Center alignment includes font ascent/descent padding and makes the smaller text float.
+- Align mixed sizes on one line (currency symbol and amount, value and unit, icon label and count) by **baseline**, not by box center. Center alignment includes font ascent and descent padding and makes the smaller text float.
 - Truncate deliberately: tail truncation for single-line labels; middle truncation for file names and identifiers; wrapping for anything a user must read to decide. Never truncate critical numbers; abbreviate with the full value exposed to assistive technology.
 - Let text containers grow. Fixed heights, fixed line counts on primary content, and absolute positioning of text break at large sizes.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 - Hierarchy too flat (adjacent roles within ~10% size and the same weight) or too noisy (many sizes doing one job).
 - Section headings visually weaker than the content they introduce, or a screen with competing headlines.

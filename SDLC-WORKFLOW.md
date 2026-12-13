@@ -13,6 +13,7 @@ Use the smallest relevant set of roles. Stages can overlap; a simple fix does no
 | Verify | `yb-qa-engineer` | Exact candidate and criteria → acceptance evidence and gaps |
 | Merge | `yb-merge-pr` | Authorized PR → reviewed, checked and head-pinned merge |
 | Operate | `yb-release-operator` | Authorized target and evidence → rollout/recovery and observed results |
+| Incident | `yb-incident-responder` | Symptom and evidence → cause or open hypotheses, authorized mitigation and postmortem |
 | Learn | Relevant roles | Outcomes and incidents → revised decisions and focused improvements |
 
 ## Carry only what the next role needs

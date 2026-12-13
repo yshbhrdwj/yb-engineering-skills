@@ -18,7 +18,7 @@ Interaction quality is felt before it is seen: immediate response, predictable g
 
 ## Gestures
 
-- Every gesture-only action (swipe to delete, long press, pinch, drag to reorder) needs a visible alternative (button, menu, edit mode). Path-based and dragging gestures require single-pointer alternatives under WCAG 2.5.1 and 2.5.7 (Required where WCAG applies).
+- Every gesture-only action (swipe to delete, long press, pinch, drag to reorder) needs a visible alternative (button, menu, edit mode) and, for list-item actions, an accessibility custom action. Full swipe triggers only safe or undoable actions. Path-based and dragging gestures require single-pointer alternatives under WCAG 2.5.1 and 2.5.7 (Required where WCAG applies).
 - Avoid conflicts: horizontal carousels near the left edge compete with iOS back swipe and Android back gestures; maps and charts inside scroll views need clear gesture ownership; scrollable content inside sheets must hand off to sheet dragging only at the top.
 - Gesture-driven motion tracks the finger, can be interrupted, and settles based on velocity.
 
@@ -40,7 +40,7 @@ Use haptics to confirm meaningful events: selection changes on pickers, completi
 
 - Correct keyboard type, autofill hints, auto-capitalization, and autocorrect per field (emails, codes, names, amounts).
 - Return key moves to the next field or submits; the last field submits.
-- Keep the focused field and primary action visible above the keyboard; allow dismissal by scrolling or tapping outside on forms.
+- Keep the focused field and primary action visible above the keyboard, including inside sheets; no fixed footers under it. Allow dismissal by scrolling or tapping outside on forms.
 - Do not auto-focus fields on screens whose primary task is reading.
 
 ## Scroll behavior
@@ -51,6 +51,8 @@ Use haptics to confirm meaningful events: selection changes on pickers, completi
 - Sticky elements must not obscure focused content, especially at large text sizes.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 No pressed state; spinners flashing for fast loads; full-screen success modals for routine actions; swipe-only actions; gesture conflicts with system back; animation queues; long, uninterruptible transitions; motion that ignores reduced-motion settings; haptics firing repeatedly; keyboard covering the active field or submit button; lost scroll position.
 

@@ -139,6 +139,33 @@ class ValidateRepositoryTests(unittest.TestCase):
                 path.write_text("\n".join(lines) + "\n", encoding="utf-8")
                 self.assert_error(expected)
 
+    def add_metadata_block(self, block):
+        path = self.skill() / "agents/openai.yaml"
+        path.write_text(path.read_text(encoding="utf-8") + block, encoding="utf-8")
+
+    def test_metadata_accepts_a_codex_invocation_policy(self):
+        for value in ("false", "true"):
+            with self.subTest(value=value):
+                self.setUp()
+                self.add_metadata_block(f"policy:\n  allow_implicit_invocation: {value}\n")
+                self.assertEqual(validator.validate(self.root), [])
+
+    def test_metadata_rejects_a_malformed_invocation_policy(self):
+        cases = (
+            ('policy:\n  allow_implicit_invocation: "false"\n', "unquoted true or false"),
+            ("policy:\n  allow_implicit_invocation: no\n", "unquoted true or false"),
+            ("policy:\n  allow_implicit: false\n", "unquoted true or false"),
+            ("policy:\n  allow_implicit_invocation: false\n  allow_implicit_invocation: true\n",
+             "duplicate policy field"),
+            ("policy:\n", "policy mapping is empty"),
+            ("policy:\n  allow_implicit_invocation: false\npolicy:\n", "duplicate policy mapping"),
+        )
+        for block, message in cases:
+            with self.subTest(block=block):
+                self.setUp()
+                self.add_metadata_block(block)
+                self.assert_error(message)
+
     def test_metadata_must_invoke_its_skill(self):
         path = self.skill() / "agents/openai.yaml"
         path.write_text(path.read_text(encoding="utf-8").replace("$yb-frontend-reviewer", "$yb-software-engineer"), encoding="utf-8")
@@ -214,10 +241,10 @@ class ValidateRepositoryTests(unittest.TestCase):
                     path.write_text(path.read_text(encoding="utf-8").replace("yb-merge-pr", name), encoding="utf-8")
 
     def test_manifest_adds_a_skill_without_a_code_change(self):
-        self.add_skill("yb-incident-responder")
+        self.add_skill("yb-example-added-skill")
         self.assert_error("unexpected entry")
         value = self.manifest()
-        value["skills"]["yb-incident-responder"] = {}
+        value["skills"]["yb-example-added-skill"] = {}
         self.write_manifest(value)
         self.assertEqual(validator.validate(self.root), [])
 
@@ -240,7 +267,7 @@ class ValidateRepositoryTests(unittest.TestCase):
 
     # Official Claude Code frontmatter fields
 
-    def add_frontmatter(self, line, platform="claude-code", name="yb-merge-pr"):
+    def add_frontmatter(self, line, platform="claude-code", name="yb-product-strategist"):
         path = self.skill(platform, name) / "SKILL.md"
         original = path.read_text(encoding="utf-8")
         path.write_text(original.replace("---\n", f"---\n{line}\n", 1), encoding="utf-8")

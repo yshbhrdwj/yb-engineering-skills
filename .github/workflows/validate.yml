@@ -1,7 +1,8 @@
 name: Validate
 
-# Automatic CI is disabled; this workflow is retained for explicitly enabled manual runs.
+# Runs on every pull request. Standard GitHub-hosted runners are free for public repositories.
 on:
+  pull_request:
   workflow_dispatch:
 
 permissions:

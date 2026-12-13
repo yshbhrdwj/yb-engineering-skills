@@ -17,14 +17,12 @@ How design decisions are usually expressed per stack, and what they cost. These 
 
 ## What a decision costs
 
-- **Layout stability:** anything that loads late (images, embeds, fonts, ads, async panels) must have reserved space or it shifts the page; Cumulative Layout Shift is a Core Web Vital. Specify dimensions or aspect ratios in the design.
-- **Fonts:** each family, weight, and style is a file; a variable font may replace several. Metric-matched fallbacks reduce swap shift. A display face used only in the hero may not justify a blocking load.
-- **Images:** hero imagery affects Largest Contentful Paint. Specify responsive sizes (`srcset`/`sizes`), modern formats, eager loading for the main image and lazy loading below the fold. Background images in CSS are discovered late.
-- **Animation:** animate `transform` and `opacity`. Blur, `backdrop-filter`, large shadows, and filters on big or many elements are expensive to paint, especially on low-end devices. Scroll-linked effects driven by script compete with input responsiveness (Interaction to Next Paint).
-- **DOM size:** decorative wrappers, duplicated mobile and desktop markup, and large hidden menus add nodes, style recalculation, and accessibility-tree noise. Prefer one responsive structure over two hidden copies.
-- **Long lists and grids:** beyond a few hundred rows, specify pagination or virtualization; virtualization breaks find-in-page, can confuse screen readers, and needs stable row heights. Say which the design assumes.
+- **Layout stability:** reserve space for anything that loads late.
+- **Fonts and images:** every family and weight is a file; hero imagery drives Largest Contentful Paint, so specify `srcset`/`sizes`, eager-load it, and lazy-load below the fold. CSS background images are discovered late.
+- **Animation:** animate `transform` and `opacity`; blur, `backdrop-filter`, and large shadows are costly to paint, and script-driven scroll effects hurt Interaction to Next Paint.
+- **DOM and long lists:** prefer one responsive structure over two hidden copies. Beyond a few hundred rows choose pagination or virtualization (which breaks find-in-page and needs stable row heights) and say which.
 - **Compatibility:** check Baseline status on MDN at use time before relying on newer CSS or HTML, and give a fallback or progressive enhancement for anything not Widely available.
-- **SEO and structure:** marketing pages need server-rendered content, one `h1`, meaningful heading order, real text (not text in images), descriptive link text, and stable URLs. Client-only rendering of essential content and infinite scroll without paginated URLs harm discoverability.
+- **SEO:** marketing pages need server-rendered content, meaningful heading order, real text, and stable URLs.
 
 ## Core Web Vitals, for naming constraints
 

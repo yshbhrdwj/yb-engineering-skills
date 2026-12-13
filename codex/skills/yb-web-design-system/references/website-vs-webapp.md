@@ -30,6 +30,6 @@ A landing page answers, in order: what is it, who is it for, why believe it, wha
 
 ## Data readability
 
-- Tables over cards for comparison; consistent units and precision; tabular numerals right-aligned; meaningful empty and null values ("—" with an explanation, not 0).
+- Tables over cards for comparison; consistent units and precision; numbers right-aligned; meaningful empty and null values ("—" with an explanation, not 0).
 - Dashboards lead with the few metrics tied to decisions, each with comparison and timeframe; drill-down replaces cramming. Alerts and anomalies get the accent; everything else stays neutral.
 - Density follows frequency: experts in daily tools want more on screen and keyboard paths; occasional users want guidance and fewer choices. Offer density as a setting when both exist.

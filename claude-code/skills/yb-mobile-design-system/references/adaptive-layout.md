@@ -14,11 +14,11 @@ Responsive mobile design is not scaling. When space, text size, orientation, or 
 | Trigger | Response |
 | --- | --- |
 | Narrow phone (about 320–360 pt/dp) | Collapse multi-column grids; stack button pairs; keep the primary action visible; check long labels |
-| Largest text size | Stack horizontal rows; move secondary metadata below titles; let controls grow in height; let titles wrap; scroll rather than clip |
+| Largest text size | Stack horizontal rows; move secondary metadata below titles; let buttons and controls grow in height; let titles, including navigation titles, wrap; make cards scroll rather than clip |
 | Medium width | Navigation bar to rail; two-column grids for browsing; wider margins instead of wider text lines |
 | Expanded width | List-detail or supporting-pane layouts; reveal filters, metadata, or detail beside the list; constrain reading width |
 | Landscape phone | Keep the task's priority; go full-bleed for media and camera; keep the focused field and actions visible in forms; do not lock orientation without an essential reason (WCAG 1.3.4) |
-| Keyboard shown | Treat the remaining height as the layout; keep the focused field and the primary action visible; avoid fixed footers that sit under the keyboard |
+| Keyboard shown | Treat the remaining height as the layout ([Keyboard and input](interaction-motion.md#keyboard-and-input)) |
 | Fold or unfold | Preserve state and scroll position; keep content off the hinge; consider tabletop posture for media and capture |
 | Long translations | Wrap rather than truncate; let buttons grow; stack button groups; avoid fixed-width labels |
 
@@ -35,6 +35,8 @@ Touch targets, reachability of primary actions, navigation state, scroll positio
 React Native `useWindowDimensions` (width, height, `fontScale`); SwiftUI size classes, `ViewThatFits`, and `dynamicTypeSize`; Compose window size classes from the adaptive library; Flutter `MediaQuery.sizeOf`, `LayoutBuilder`, and `MediaQuery.textScalerOf`. Base decisions on these values, not on platform or device checks.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 Phone layouts stretched across tablets; reading lines wider than about 75 characters; grids that clip at 320 pt; layouts that break at the largest text; rails or bars that change position without a width reason; state lost on rotation; orientation locked without need; footers hidden by the keyboard.
 

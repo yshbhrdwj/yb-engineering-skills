@@ -1,0 +1,4 @@
+interface:
+  display_name: "YB Incident Responder"
+  short_description: "Diagnose live incidents from evidence first"
+  default_prompt: "Use $yb-incident-responder to diagnose this incident read-only and propose the next bounded mitigation."
