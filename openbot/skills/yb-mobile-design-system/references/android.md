@@ -4,7 +4,7 @@ Android users expect system back, edge-to-edge content, Material component behav
 
 Why it matters: system back, edge-to-edge, and Material component behavior are shared across every app, and Android users switch between gesture and three-button navigation. Respecting them keeps the app predictable and accessible. An app with a deliberate cross-platform identity need not look like Material, but it must still behave like Android: system back, insets, IME, font scaling, and TalkBack semantics.
 
-Version note: Material 3 Expressive (2025) added motion, shape, type emphasis, and new or revised components; availability depends on the Compose Material 3 or library version. Apps targeting Android 15 (API 35) are edge-to-edge by default; apps targeting Android 16 (API 36) cannot opt out, and predictive back animations are enabled by default. Google Play's target-level deadline makes API 36 the practical baseline for current updates. Check `targetSdkVersion` and library versions before recommending APIs.
+Version note: Material 3 Expressive (2025) added motion, shape, type emphasis, and new or revised components; availability depends on the Compose Material 3 or library version. Edge-to-edge and predictive back defaults depend on the target API level ([version facts](sources.md#version-facts)). Check `targetSdkVersion` and library versions before recommending APIs.
 
 ## Navigation
 
@@ -48,7 +48,7 @@ Material motion uses spring-based schemes in Expressive (spatial springs for mov
 
 - Use window size classes (compact under 600 dp, medium 600–839, expanded 840 and wider) rather than device type.
 - Canonical layouts: list-detail, supporting pane, feed. Avoid stretched single-column phone layouts at expanded widths.
-- On Android 16, apps targeting API 36 cannot rely on orientation or resizability restrictions on large displays; layouts must handle any size and aspect ratio. Avoid placing content across a hinge; consider tabletop posture for media and camera.
+- At current target levels, apps cannot rely on orientation or resizability restrictions on large displays ([version facts](sources.md#version-facts)); layouts must handle any size and aspect ratio. Avoid placing content across a hinge; consider tabletop posture for media and camera.
 
 ## Accessibility
 
@@ -56,6 +56,8 @@ TalkBack labels and roles; 48 × 48 dp targets (Guideline; [Common thresholds](.
 
 ## Defects to detect
 
-Content hidden behind the navigation bar or under the status bar; double status-bar protection; hidden navigation bar on scroll; snackbars carrying critical errors; back that exits the app from a nested state or skips unsaved-input confirmation; custom back interception that breaks the predictive preview; iOS-style back chevrons and swipe-only patterns ported unchanged; dynamic color applied without a fallback or breaking brand moments; phone layouts stretched across tablets.
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
+
+Content hidden behind the navigation bar or under the status bar; double status-bar protection; navigation bar that still hides on scroll while a screen reader is active ([Material guidance](https://m3.material.io/components/navigation-bar/guidelines)); snackbars carrying critical errors; back that exits the app from a nested state or skips unsaved-input confirmation; custom back interception that breaks the predictive preview; iOS-style back chevrons and swipe-only patterns ported unchanged; dynamic color applied without a fallback or breaking brand moments; phone layouts stretched across tablets.
 
 Sources: Material 3 guidelines and Expressive updates; Android edge-to-edge, predictive back, Android 15/16 behavior changes, large-screen guidance (see sources.md).

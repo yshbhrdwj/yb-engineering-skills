@@ -17,7 +17,7 @@ Do not apply one universal scale. Derive roles in this order:
 - **System or custom.** System fonts (SF Pro on iOS, Roboto or the device font on Android) give optical sizing, tuned tracking, Dynamic Type metrics, complete glyph coverage, and zero load cost. Choose a custom face when identity depends on it, usually for display and headings. Body text in a custom face must justify the cost: licensing, file size, scaling, and fallback for every supported script.
 - **Roles, not sizes.** Define semantic roles (display, headline, title, body, label, caption, numeric) with size, line height, weight, tracking, and font family. Components consume roles; screens never set raw sizes.
 - **Scale.** Build roles with a deliberate ratio, often 1.125–1.25 for dense products and up to 1.333 for expressive ones (Heuristic). Five to seven roles in use on one screen is usually the ceiling before hierarchy blurs.
-- **Weight before size.** On small screens, weight and color separate levels more economically than size jumps. Use at most three weights in a product; two often suffice.
+- **Weight before size.** On small screens, weight and color separate levels more economically than size jumps. As a Heuristic, use at most three weights in a product; two often suffice.
 - **Line height.** Body 1.3–1.5× size; headings 1.1–1.3×; large display tighter (Heuristic). Scripts with tall marks (Thai, Devanagari, Vietnamese stacked diacritics) and CJK need more room; test them rather than reusing Latin values.
 - **Tracking.** System fonts apply size-specific tracking automatically. Custom fonts do not: large display sizes usually need slight negative tracking, and all-caps or small labels need slight positive tracking (Heuristic). Never track body text loosely for "airiness".
 - **Line length.** Phones rarely exceed comfortable lengths; tablets and landscape do. Constrain reading text to about 60–75 characters with readable-width guides or max widths.
@@ -38,6 +38,8 @@ Do not apply one universal scale. Derive roles in this order:
 - Let text containers grow. Fixed heights, fixed line counts on primary content, and absolute positioning of text break at large sizes.
 
 ## Defects to detect
+
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
 
 - Hierarchy too flat (adjacent roles within ~10% size and the same weight) or too noisy (many sizes doing one job).
 - Section headings visually weaker than the content they introduce, or a screen with competing headlines.

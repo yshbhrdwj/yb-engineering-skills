@@ -50,4 +50,6 @@ Pass only what the next role needs, by reference to files where possible.
 
 ## Defects to detect in a system
 
+Items are Heuristic unless a criterion is named.
+
 Duplicate components for one job; tokens named by value (`blue16`) instead of role; missing dark-theme or state tokens; one-off overrides that outnumber token use; documentation that disagrees with code; a redesign applied to some screens but not their shared components.

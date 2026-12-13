@@ -56,6 +56,8 @@ A palette is only good if every screen, state, and theme can be built from it wi
 
 ## Defects to detect
 
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
+
 Raw hex in components; two near-identical grays serving one role; brand color used for non-interactive decoration; surfaces separated only by low-contrast borders; dark theme built by inversion (shadows on dark, saturated primaries vibrating); disabled and secondary text indistinguishable; status conveyed by color alone; text over photos without protection; glass or blur reducing legibility.
 
 ## Tradeoffs

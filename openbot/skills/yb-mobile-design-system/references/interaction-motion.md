@@ -52,6 +52,8 @@ Use haptics to confirm meaningful events: selection changes on pickers, completi
 
 ## Defects to detect
 
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
+
 No pressed state; spinners flashing for fast loads; full-screen success modals for routine actions; swipe-only actions; gesture conflicts with system back; animation queues; long, uninterruptible transitions; motion that ignores reduced-motion settings; haptics firing repeatedly; keyboard covering the active field or submit button; lost scroll position.
 
 ## Verify

@@ -36,6 +36,8 @@ React Native `useWindowDimensions` (width, height, `fontScale`); SwiftUI size cl
 
 ## Defects to detect
 
+Items are Heuristic unless a criterion is named here or in [Common thresholds](../SKILL.md#common-thresholds).
+
 Phone layouts stretched across tablets; reading lines wider than about 75 characters; grids that clip at 320 pt; layouts that break at the largest text; rails or bars that change position without a width reason; state lost on rotation; orientation locked without need; footers hidden by the keyboard.
 
 ## Verify

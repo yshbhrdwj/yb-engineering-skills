@@ -63,6 +63,8 @@ Plain language, one primary action per step, visible progress in multistep flows
 
 ## Defects to detect
 
+Label each with its criterion from the requirement map; items with none are Heuristic.
+
 Icon-only buttons without names; rows read as five separate fragments; focus left behind a sheet; errors only in color or only visual; text clipped at large sizes; global font-scale caps; swipe-only actions; fixed-height buttons; placeholder-only labels; status changes that are silent to screen readers.
 
 ## Verify
