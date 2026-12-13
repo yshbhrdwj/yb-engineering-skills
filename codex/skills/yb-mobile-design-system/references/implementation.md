@@ -65,7 +65,7 @@ Semantic fonts (`.body`, `.headline`) and `Font.custom(_:size:relativeTo:)` for 
 
 ## Jetpack Compose
 
-`MaterialTheme(colorScheme, typography, shapes)`; `dynamicLightColorScheme`/`dynamicDarkColorScheme` with static fallback; expressive theme APIs only in versions that ship them. `enableEdgeToEdge()`, `Scaffold` inner padding, and `WindowInsets` for system bars and IME. Window size classes for adaptive layouts. `Modifier.semantics` and `minimumInteractiveComponentSize`. Predictive back through the activity/Compose back handlers.
+`MaterialTheme(colorScheme, typography, shapes)`; `dynamicLightColorScheme`/`dynamicDarkColorScheme` with static fallback; expressive theme APIs only in versions that ship them. `enableEdgeToEdge()`, `Scaffold` inner padding, and `WindowInsets` for system bars and IME. Window size classes for adaptive layouts. `Modifier.semantics` and `minimumInteractiveComponentSize`. Predictive back through the activity or Compose back handlers.
 
 ## Defects to detect
 

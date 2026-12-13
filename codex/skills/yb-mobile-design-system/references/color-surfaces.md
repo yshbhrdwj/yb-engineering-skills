@@ -4,10 +4,10 @@ A palette is only good if every screen, state, and theme can be built from it wi
 
 ## Build the palette
 
-- Generate tonal ramps in a perceptual space (OKLCH/OKLab, or Material's HCT) so equal steps look equal. HSL lightness is not perceptual: yellow and blue at the same HSL lightness differ sharply in contrast.
+- Generate tonal ramps in a perceptual space (OKLCH or OKLab, or Material's HCT) so equal steps look equal. HSL lightness is not perceptual: yellow and blue at the same HSL lightness differ sharply in contrast.
 - Layer tokens: primitives (`blue.600`) → semantic roles (`color.action.primary`, `color.text.secondary`, `color.surface.raised`, `color.border.subtle`, `color.status.danger`) → optional component tokens. Components reference roles, never primitives or hex values.
 - Every role needs an "on" partner (text and icon color for that surface) with verified contrast in both themes.
-- Neutral ramps carry most of the interface. A slight hue in neutrals (toward the brand or warmth) makes the system feel intentional; pure gray with a saturated brand often looks disconnected (Taste, commonly effective).
+- Neutral ramps carry most of the interface. A slight hue in neutrals (toward the brand or warmth) makes the system feel intentional; pure gray with a saturated brand often looks disconnected (Taste).
 - Use brand color for meaning: primary actions, selection, and key moments. Brand color on everything removes its signal.
 - Proportion matters more than palette size: neutrals carry most of the surface area, a secondary color supports structure, and the accent stays scarce enough to guide the eye.
 - Temperature sets tone: warm neutrals feel personal and calm; cool neutrals feel precise and technical. Keep one temperature across surfaces unless a shift is deliberate.
@@ -33,7 +33,7 @@ A palette is only good if every screen, state, and theme can be built from it wi
 - Pressed, focused, selected, dragged, and disabled states are part of the palette. Material uses state layers of content color at fixed opacities (hover 8%, focus and pressed 10%, dragged 16%) and disabled content at 38% with containers at 12%; iOS typically dims or highlights system controls (Guideline).
 - Disabled controls are exempt from WCAG contrast, but users still need to recognize them and understand why they are unavailable.
 - Status colors (danger, warning, success, info) always pair with text or an icon. About 1 in 12 men has a color-vision deficiency; red and green alone are not reliable.
-- Financial up/down colors follow locale: red means increase in some markets (for example mainland China). Make the convention a setting or follow locale, and always add signs or arrows.
+- Financial up and down colors follow locale: red means increase in some markets (for example mainland China). Make the convention a setting or follow locale, and always add signs or arrows.
 
 ## Contrast requirements
 

@@ -25,7 +25,7 @@ Do not apply one universal scale. Derive roles in this order:
 ## Platform
 
 - **iOS.** Dynamic Type text styles (Large Title 34, Title 1 28, Title 2 22, Title 3 20, Headline 17 semibold, Body 17, Callout 16, Subheadline 15, Footnote 13, Caption 1 12, Caption 2 11 pt at the default size) scale through seven standard and five accessibility sizes. Custom fonts should map to these styles via font metrics scaling so they follow the user's setting. Avoid text below 11 pt (Guideline). SF switches optical sizes automatically; custom fonts with an optical-size axis need it set explicitly.
-- **Android.** Material 3 roles: display, headline, title, body, label, each large/medium/small (display large 57/64, headline large 32/40, title large 22/28, body large 16/24, label large 14/20, label small 11/16 sp size/line height). Use sp for text. Android 14 and later scale fonts up to 200% nonlinearly, so large text grows less than small text; never assume a fixed multiplier.
+- **Android.** Material 3 roles: display, headline, title, body, label, each large, medium, and small (display large 57/64, headline large 32/40, title large 22/28, body large 16/24, label large 14/20, label small 11/16 sp size and line height). Use sp for text. Android 14 and later scale fonts up to 200% nonlinearly, so large text grows less than small text; never assume a fixed multiplier.
 - **Both.** Respect bold-text and font-scale settings; test long localized strings, right-to-left scripts, and fallback glyphs.
 
 ## Implement
@@ -33,7 +33,7 @@ Do not apply one universal scale. Derive roles in this order:
 - Ship tokens such as `type.title.medium` with size, line height, weight, letter spacing, and family. Line height belongs in the token, not in components.
 - Custom font weights need real font files per weight on Android; requesting a weight that is not bundled produces synthetic or wrong rendering.
 - Use tabular figures for anything compared or updated in place: prices, timers, scores, tables, and charts. Right-align or decimal-align numeric columns; keep consistent precision and unit placement; format with locale-aware APIs.
-- Align mixed sizes on one line (currency symbol and amount, value and unit, icon label and count) by **baseline**, not by box center. Center alignment includes font ascent/descent padding and makes the smaller text float.
+- Align mixed sizes on one line (currency symbol and amount, value and unit, icon label and count) by **baseline**, not by box center. Center alignment includes font ascent and descent padding and makes the smaller text float.
 - Truncate deliberately: tail truncation for single-line labels; middle truncation for file names and identifiers; wrapping for anything a user must read to decide. Never truncate critical numbers; abbreviate with the full value exposed to assistive technology.
 - Let text containers grow. Fixed heights, fixed line counts on primary content, and absolute positioning of text break at large sizes.
 

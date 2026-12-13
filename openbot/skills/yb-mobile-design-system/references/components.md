@@ -26,8 +26,8 @@ Shared rules that apply to every component:
 
 ## Navigation
 
-- **Bottom tabs / navigation bar**: three to five top-level destinations with icon and label; selected state uses fill or indicator plus label color; badges for counts carry an accessible description. iOS: tab bar with platform material, minimize-on-scroll where supported. Android: Material navigation bar with active indicator, always visible. Defects: action items in tabs, more than five destinations, unlabeled icons, content under the bar.
-- **Headers / top app bars**: title, back or up, at most two or three actions plus overflow. Large titles (iOS) or medium/large app bars (Android) for top-level screens only. Defects: centered titles on Android where the system uses leading alignment without reason; overloaded action sets; custom back that breaks gestures.
+- **Bottom tabs and navigation bar**: three to five top-level destinations with icon and label; selected state uses fill or indicator plus label color; badges for counts carry an accessible description. Platform behavior: [iOS](ios.md#navigation), [Android](android.md#navigation). Defects: action items in tabs, more than five destinations, unlabeled icons, content under the bar.
+- **Headers and top app bars**: title, back or up, at most two or three actions plus overflow. Large titles (iOS) or medium or large app bars (Android) for top-level screens only. Defects: centered titles on Android where the system uses leading alignment without reason; overloaded action sets; custom back that breaks gestures.
 - **Top tabs**: switching between peer views of the same content; swipeable on Android; segmented control on iOS for two to five views. Defects: tabs that change data scope unexpectedly; scrolling tabs with hidden active item.
 - **Navigation rail and drawer**: rail for medium and expanded widths with three to seven destinations; drawer for many or infrequent destinations. Defects: drawers as the only navigation on phones for frequent destinations.
 - **Back controls**: platform-native; labeled back on iOS; system back on Android, with up arrow in the app bar. Confirm only for unsaved input.
@@ -40,9 +40,9 @@ Shared rules that apply to every component:
 - **Secondary and tertiary**: tonal, outlined, or text buttons; visibly lower emphasis but still clearly tappable (3:1 boundary contrast for outlined buttons where required ([Common thresholds](../SKILL.md#common-thresholds))).
 - **Icon button**: 24 icon in a 44 pt (iOS) / 48 dp (Android) target (Guideline; [Common thresholds](../SKILL.md#common-thresholds)); accessible name; tooltip or long-press label on Android where helpful. Toggle icon buttons expose selected state.
 - **Floating action**: Android FAB for the primary constructive action; avoid on iOS unless the product design system deliberately uses it. Keep clear of navigation bars and snackbars.
-- **Segmented control / button group**: two to five mutually exclusive options of the same type; equal widths when labels allow; selected state not by color alone.
+- **Segmented control or button group**: two to five mutually exclusive options of the same type; equal widths when labels allow; selected state not by color alone.
 - **Destructive actions**: separated from safe actions, destructive styling, confirmation that names the consequence, undo when feasible instead of confirmation for reversible deletes.
-- **Contextual and swipe actions**: context menus (long press) and swipe actions accelerate frequent actions on list items; every one also appears in a visible place (detail screen, overflow menu, edit mode) and as an accessibility custom action. Full-swipe triggers only safe or undoable actions.
+- **Contextual and swipe actions**: context menus (long press) and swipe actions accelerate frequent list-item actions ([Gestures](interaction-motion.md#gestures)).
 
 ## Inputs
 
@@ -51,9 +51,9 @@ Shared rules that apply to every component:
 - **Selectors and pickers**: platform picker or menu for short lists; searchable list screen for long lists; show the selected value in the field. Dates use platform date pickers unless a custom calendar adds real value (ranges, availability).
 - **Checkbox, radio, switch**: checkbox for independent multi-select; radio for one of a small set (consider a list with checkmarks on iOS); switch only for immediate effect. Entire row is the target; label is clickable.
 - **Slider**: continuous or stepped values where approximate is fine; show the value; provide a text or stepper alternative for precise input; expose value to assistive technology.
-- **Stepper / numeric field**: numeric keyboard; bounds communicated; long press to repeat only with clear feedback.
+- **Stepper or numeric field**: numeric keyboard; bounds communicated; long press to repeat only with clear feedback.
 - **Financial amount**: decimal keyboard with the locale's separator; format as typed without moving the cursor; currency shown once in a fixed position; tabular figures; limits and fees shown before confirmation; the value read aloud with its currency.
-- **OTP / verification code**: one logical field (even if drawn as boxes) with one-time-code autofill, paste support, numeric keyboard, resend timer with accessible countdown, and clear error for expired codes.
-- **Forms and multistep forms**: ask only what is needed; group related fields under headings; validate on blur or submit, not on every keystroke for incomplete input; place errors at the field and, for long forms, summarize with links to each; keep the submit action reachable above the keyboard and labeled with its outcome; save drafts for long or interruptible forms; split into steps only when steps are meaningful units.
+- **OTP or verification code**: one logical field (even if drawn as boxes) with one-time-code autofill, paste support, numeric keyboard, resend timer with accessible countdown, and clear error for expired codes.
+- **Forms and multistep forms**: ask only what is needed; group related fields under headings; validate on blur or submit, not on every keystroke for incomplete input; place errors at the field and, for long forms, summarize with links to each; label the submit action with its outcome and keep it reachable ([Keyboard and input](interaction-motion.md#keyboard-and-input)); save drafts for long or interruptible forms; split into steps only when steps are meaningful units.
 
 Sources: Apple HIG components; Material 3 components (see sources.md).

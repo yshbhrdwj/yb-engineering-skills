@@ -85,7 +85,7 @@ Restore changed settings afterward. Converting screenshot pixels: iOS points = p
 
 ## Coverage table
 
-| Flow / screen | Platforms | States checked | Evidence | Not checked |
+| Flow and screen | Platforms | States checked | Evidence | Not checked |
 | --- | --- | --- | --- | --- |
 
 Group full-audit findings by root cause, not by screen. Keep the report compact.

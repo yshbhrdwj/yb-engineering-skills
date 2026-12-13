@@ -2,7 +2,7 @@
 
 Native iOS behavior is a usability contract: people expect edge-swipe back, sheets that dismiss downward, and controls that respond like system controls. Brand lives in content, color, type, and iconography, not in reinventing these behaviors.
 
-Why it matters: people build muscle memory across every app on the device. Matching system behavior means nothing new to learn, assistive technologies work as expected, and the app inherits future OS improvements. A coherent custom visual style is fine; custom behavior that breaks these expectations is a usability cost that needs a reason.
+A custom visual style is fine; custom behavior that breaks system expectations needs a reason.
 
 Version note: navigation and controls use the Liquid Glass material, floating and minimizing tab bars, and concentric control shapes, from the releases listed in [version facts](sources.md#version-facts). Check the deployment target and the build SDK, and verify guidance before depending on version-specific behavior.
 
@@ -16,18 +16,20 @@ Version note: navigation and controls use the Liquid Glass material, floating an
 
 ## Presentation
 
-- **Sheets** for scoped tasks that return to context. Use detents (medium, large, custom) only when the partially expanded state is useful on its own. Show the grabber when resizing is possible. Swipe-down dismissal must not lose input silently: confirm or save a draft.
-- **Full-screen modals** for immersive or multistep tasks, with explicit Cancel and Done or Save.
-- **Alerts** are for critical information or confirming destructive, irreversible actions; keep them rare, titles short, and buttons verbs. Mark destructive actions with the destructive style; Cancel uses the cancel style.
-- **Confirmation dialogs and menus**: pull-down menus attach to a button for related actions; context menus appear on long press and must have a visible alternative path. Action sheets present choices about an action the person started.
+Shared overlay rules are in [Overlays](content-overlays-flows.md#overlays). iOS specifics:
+
+- **Sheets**: use detents (medium, large, custom) only when the partial state is useful on its own; show the grabber when resizing is possible.
+- **Full-screen modals** have explicit Cancel and Done or Save.
+- **Alerts**: keep rare; destructive actions use the destructive style, Cancel the cancel style.
+- **Menus**: pull-down menus attach to a button; context menus open on long press and need a visible alternative; action sheets offer choices about an action the person started.
 - **Popovers** on iPad anchor to their source; on iPhone the same content usually becomes a sheet.
 
 ## Lists, forms, and controls
 
 - Inset grouped lists for settings and forms; plain lists for content feeds. Section headers and footers explain groups; footers carry consequences or help text.
-- Swipe actions: trailing for destructive or primary actions, leading for secondary; full swipe only for safe or undoable actions. Provide the same actions in a context menu or edit mode.
+- Swipe actions: trailing for destructive or primary actions, leading for secondary; full swipe only for safe or undoable actions. Alternatives: [Gestures](interaction-motion.md#gestures).
 - Use system controls: toggles for immediate binary settings, segmented controls for two to five mutually exclusive views of the same content, steppers for small increments, date pickers in compact, inline, or wheel style according to context.
-- Text input: correct keyboard type, content type for autofill (one-time codes, passwords, addresses), return key labeled for the action. The keyboard can be dismissed interactively by scrolling; keep the focused field visible and offer an input accessory only when it adds real controls.
+- Text input: correct keyboard type, content type for autofill (one-time codes, passwords, addresses), return key labeled for the action. Offer an input accessory only when it adds real controls ([Keyboard and input](interaction-motion.md#keyboard-and-input)).
 - System iconography: SF Symbols for system concepts (share, delete, more) keep meaning familiar; custom icons for brand concepts.
 
 ## Feedback, haptics, and motion
@@ -38,7 +40,7 @@ Version note: navigation and controls use the Liquid Glass material, floating an
 ## Layout and environment
 
 - Respect safe areas, the Dynamic Island and camera housing, and the home indicator region. Backgrounds extend edge to edge; controls stay inside safe areas.
-- Support Dynamic Type through all accessibility sizes for content; switch horizontal layouts to vertical at accessibility sizes.
+- Support Dynamic Type through all accessibility sizes for content; for layout response see [Adaptive layout](adaptive-layout.md#decide-the-response).
 - Honor Bold Text, Increase Contrast, Reduce Transparency, Button Shapes, Smart Invert (exclude photos and media), and Differentiate Without Color.
 - Status bar style matches the content beneath it in both themes.
 
