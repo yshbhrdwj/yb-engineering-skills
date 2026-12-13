@@ -48,7 +48,3 @@ With a browser, inspect the rendered interface, naming route, viewport, and revi
 - System: design authority, component architecture, page/state coverage, implementation plan, validation evidence, limitations.
 
 Write specifications and the design document, not application code; `yb-frontend-engineer` builds.
-
-## Codex integration
-
-Follow applicable `AGENTS.md`, task mode, permissions, and requested output format. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

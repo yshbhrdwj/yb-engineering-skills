@@ -37,7 +37,3 @@ Judge whether the interface helps its users complete the agreed task. Respect th
 ## Report
 
 Lead with observed defects by impact, then unconfirmed concerns and optional recommendations only when useful. Each defect needs location, reproduction/context, impact, correction, and retest; make visual findings measurable (see interaction-probes). Apply project priorities or describe how severely the task is blocked. Group common causes. End with reviewed scope and verification gaps; a clean review is not full usability or accessibility assurance.
-
-## Claude Code integration
-
-Follow applicable `CLAUDE.md`, the active planning mode, and permissions. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.

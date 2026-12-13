@@ -1,6 +1,7 @@
 """Verify extracted deliverables, including the optional hook install path."""
 from pathlib import Path
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,25 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual(install.returncode, 0, install.stdout + install.stderr)
                     self.assertTrue((project / '.claude/hooks/yb_merge_gate.py').is_file())
                     self.assertTrue((project / '.claude/hooks/yb_stop_check.py').is_file())
+
+    def test_bundle_skill_count_follows_the_manifest(self):
+        with tempfile.TemporaryDirectory(prefix='yb-bundle-count-') as temporary:
+            base = Path(temporary).resolve()
+            root = base / 'repo'
+            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns('.git', '.claude', 'dist', '__pycache__'))
+            manifest = json.loads((root / 'skills.json').read_text(encoding='utf-8'))
+            manifest['skills']['yb-incident-responder'] = {}
+            (root / 'skills.json').write_text(json.dumps(manifest), encoding='utf-8')
+            for platform in ('codex', 'claude-code', 'openbot'):
+                folder = root / platform / 'skills/yb-incident-responder'
+                shutil.copytree(root / platform / 'skills/yb-merge-pr', folder)
+                for path in (folder / 'SKILL.md', folder / 'agents/openai.yaml'):
+                    if path.is_file():
+                        path.write_text(path.read_text(encoding='utf-8').replace('yb-merge-pr', folder.name),
+                                        encoding='utf-8')
+            result = subprocess.run([sys.executable, str(root / 'scripts/package.py'),
+                                     '--output-dir', str(base / 'archives')], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

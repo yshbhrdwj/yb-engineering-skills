@@ -21,7 +21,3 @@ Land the identified PR only within the user's existing authorization and reposit
 ## Deliver
 
 Report merged or blocked, repository/PR, verified head, trusted approval and required-check evidence, disposition of findings, and resulting commit or exact next action. Do not claim a hook covers other clients/API calls or bypass protected branch rules.
-
-## Claude Code integration
-
-Follow applicable `CLAUDE.md`, the active planning mode, and permissions. Use available tools; delegate bounded independent work only when useful. Load each applicable named skill; for delegated work, pass the relevant skill path or instructions with the requirements and raw artifacts. The skill does not change host configuration.
