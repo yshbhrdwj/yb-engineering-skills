@@ -4,7 +4,7 @@ The cases in [cases.json](cases.json) are small, public, synthetic tasks. They e
 
 | Skill | Cases |
 | --- | --- |
-| Ten original roles | One each: the first ten cases in the file |
+| Original roles and incident response | See the case IDs and skill names in the catalog |
 | `yb-frontend-engineer`, `yb-frontend-reviewer`, `yb-qa-engineer` | Sixteen web and mobile delivery cases: `fe-*`, `rev-*`, and the `qa-*` cases other than `qa-exact-boundary`, described below |
 | `yb-web-design-system` | Twelve `web-design-*` cases: button spacing, type hierarchy, responsive navigation, premium landing page, SaaS dashboard, trading screen, site redesign, checkout form, modal, layout failure, cross-page consistency, greenfield system |
 | `yb-mobile-design-system` | Seventeen `mobile-*` cases, described below |
@@ -19,9 +19,9 @@ The sixteen frontend delivery cases (`fe-*`, `rev-*`, and `qa-*` for web and mob
 
 1. Pin repository/fixture revision, host and version, exact model, effort, tool policy, and timeout before starting. Use the same values in every arm. Disable unrelated skills and plugins, including Ponytail, in isolated test configuration. Keep environments and tools equivalent.
 2. Copy only a case's input files into a fresh temporary directory. Give each runner its `prompt`, the selected skill, and those raw files. Keep `acceptance` hidden from the runner. Do not share the author's reasoning or the baseline's answer.
-3. Run current skill, prior skill, and no-skill control in randomized order with multiple repetitions. An irrelevant length-matched control can test context overhead. Preserve failed and timed-out runs; never rerun only the losers. Predeclare important failure criteria and reporting thresholds.
+3. Run current skill, prior skill, and no-skill control in seeded random order with at least three independent repetitions per arm. Save the seed and run order before starting. An irrelevant length-matched control can test context overhead. Preserve failed and timed-out runs; never rerun only the losers. Freeze the case assertions, `acceptance_version`, and `max_tokens_delta` before seeing any output. A changed answer key needs a new positive integer version. Re-grade the same saved outputs under both keys and keep separate grades and summaries.
 4. Save the artifacts in the exact layout below. Record full commands and exits. Measure elapsed time and tokens consistently at the host boundary; do not remove interrupted work from a cost measure without retaining gross cost separately.
-5. Have a separate evaluator grade task outcomes against actual files and command results. Hide arm names and randomize identifiers for grading. Preserve false positives, missed defects, scope changes, and uncertainty. A missing transcript is missing evidence, not a demonstrated behavioral failure. Do not grade response length as correctness.
+5. Have a separate LLM grader grade task outcomes against the frozen key and actual evidence. Give it random identifiers and redact arm labels and skill provenance before grading. Spot-check at least 10% of the grades by hand, using a sample selected independently of the outcomes. Record the grader version, model, effort, sample size, and disagreements. Preserve false positives, missed defects, scope changes, and uncertainty. A missing transcript is missing evidence, not a demonstrated behavioral failure. Do not grade response length as correctness.
 6. Aggregate saved pairs. The helper checks accounting and inclusion rules; it does not verify that the grader covered all task requirements or that self-reported model/tool settings were actually enforced.
 
 ## Saved-run layout
@@ -57,6 +57,8 @@ Example `eval_metadata.json`:
 {
   "eval_name": "task-a-rep1",
   "prompt": "The task given to every arm",
+  "acceptance_version": 1,
+  "max_tokens_delta": 10,
   "assertions": ["Default CLI output is unchanged"]
 }
 ```
@@ -67,17 +69,19 @@ Example `grading.json`:
 
 ```json
 {
+  "acceptance_version": 1,
   "expectations": [
     {
       "text": "Default CLI output is unchanged",
       "passed": true,
+      "kind": "process",
       "evidence": "Captured CLI bytes matched the baseline fixture"
     }
   ]
 }
 ```
 
-Use unique, nonempty assertion strings and actual JSON booleans. Copy the catalog's acceptance criteria verbatim into both arms' grades; matching grades do not establish that the criteria themselves were sufficient. The helper recomputes totals from these booleans and ignores any supplied summary count.
+Use unique, nonempty assertion strings and actual JSON booleans. Copy the catalog's acceptance criteria verbatim into both arms' grades; matching grades do not establish that the criteria themselves were sufficient. The helper recomputes totals from these booleans and ignores any supplied summary count. Versioned pairs must match the registered assertion text and version in both arms. Legacy, unversioned results remain available for descriptive summaries. For richer scoring, pre-register each check as `seeded_defect` (found), `trap` (left alone), `label` (classified correctly), or `process` (required evidence or preserved behavior). Use a separate assertion for each item and the same category in both arms. The trap miss count (`total` minus `passed`) is the known-trap false-positive count. Evidence for additional findings still needs human review.
 
 Example `run_metadata.json`:
 
@@ -111,6 +115,29 @@ Optional `runs.tsv` uses `run_id`, `case_id`, `arm`, separated by tabs. That exa
 python3 scripts/summarize_evals.py /path/to/workspace --baseline old_skill --anonymous
 python3 scripts/summarize_evals.py /path/to/workspace --baseline without_skill --anonymous
 ```
+
+### Cost gate
+
+```sh
+python3 scripts/summarize_evals.py /path/to/workspace --baseline without_skill --check-token-budget
+```
+
+`max_tokens_delta` is the allowed percentage increase over the no-skill arm for a frozen case. The catalog starts at 10%. The gate applies to each saved repetition pair. It fails if tokens rise beyond the cap without an improvement in the number of passing assertions, or if cost evidence is unusable. It requires both measurements, positive baseline tokens, a frozen key, and complete matched comparison pins. Invoke this offline gate in CI only when comparable, approved saved trials are available.
+
+## Native trigger checks
+
+From a source checkout, inspect and score without a model call:
+
+```sh
+python3 scripts/run_triggers.py plan
+python3 scripts/run_triggers.py score /path/to/saved-trigger-transcripts
+```
+
+`triggers.jsonl` contains ten single-role prompts and at least ten negative checks for each skill. Each positive row also checks that the other roles stay idle, including the review and implementation collisions. The 10 general negative prompts expect none of the catalog skills. The two manual-only roles (`"manual": true`) require interactive `/skill` invocation (`disable-model-invocation: true`), so headless `run` skips them and `score` reports `manual_pending` rather than spending budget on impossible auto-triggers; their negative checks still run headlessly to verify they stay silent. Use the combined tree after the description and manual-only changes have landed.
+
+The opt-in `run` command uses Claude Code in a disposable project with every Claude edition skill installed. It limits the session to the `Skill` tool, excludes user and local settings and MCP servers, and keeps the streamed transcript, error output, exit status, and config pins. A completed `Skill` tool-call record is the routing signal. A prose claim is not a signal. Missing result events, errors and timeouts are incomplete. Verify the host has no managed plugins or extra skill overlays before treating it as a controlled host. Claude Code command flags and skill behavior were checked on 2026-12-13 ([CLI](https://code.claude.com/docs/en/cli-reference), [headless output](https://code.claude.com/docs/en/headless), [skills](https://code.claude.com/docs/en/skills)). Native activation and the result format have not been exercised against a paid host.
+
+Only after budget approval, use `run` with a new output directory, a full model ID, pinned effort and a per-invocation estimated dollar cap. Review `plan` first and use `--case ID` (repeatable) to bound a trial. The number of selected prompts multiplies the cap, and the host's estimated cost can exceed it. Offline unit tests use a local stand-in. The trigger runner observes routing only. Behavioral grading uses the controlled comparison above.
 
 ## Interpret results
 
