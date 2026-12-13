@@ -8,7 +8,7 @@ Use CSS grid for two-dimensional page structure and aligned collections; flexbox
 
 ## Containers and gutters
 
-Set content widths by content, not viewport: prose about `65ch`; forms about 32–40rem; application content can be fluid with a sensible maximum for line length in text-heavy areas. Define a small set of container widths as tokens. Gutters scale gently with viewport (`clamp(1rem, 4vw, 2rem)`) so narrow screens keep content area and wide screens keep air.
+Set content widths by content, not viewport: prose about `65ch`; forms about 32–40rem; application content can be fluid, with text regions at most `80ch` (Heuristic). Define a small set of container widths as tokens. Gutters scale gently with viewport (`clamp(1rem, 4vw, 2rem)`) so narrow screens keep content area and wide screens keep air.
 
 ## Section and component spacing
 

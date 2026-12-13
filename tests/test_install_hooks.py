@@ -79,6 +79,15 @@ class HookInstallTests(unittest.TestCase):
                            "--trusted-reviewer", "reviewer", "--update", code=1)
         self.assertNotIn("trusted_reviewers", json.loads(path.read_text()))
 
+    def test_update_keeps_trusted_teams_and_project_only_policy_removes_them(self):
+        (self.home / ".claude").mkdir()
+        path = self.home / ".claude/yb-hooks.json"
+        path.write_text('{"trusted_teams":["acme/release"]}')
+        self.run_installer("--user", "--home", str(self.home), "--update")
+        self.assertEqual(json.loads(path.read_text())["trusted_teams"], ["acme/release"])
+        self.run_installer("--user", "--home", str(self.home), "--project-reviewers-only", "--update")
+        self.assertNotIn("trusted_teams", json.loads(path.read_text()))
+
     def test_reviewer_guard_is_installed_once_as_a_bash_hook(self):
         for extra in ((), ("--update",)):
             self.run_installer("--user", "--home", str(self.home), "--trusted-reviewer", "trusted", *extra)

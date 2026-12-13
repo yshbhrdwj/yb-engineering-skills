@@ -6,18 +6,18 @@ Write specifications in two labelled groups: **Requirement** (a success criterio
 
 ## Semantics before ARIA
 
-Use native elements first: `button`, `a href`, `input` with `label`, `select`, `details`/`summary`, `dialog`, `table`. They bring keyboard behavior, names, and states for free. ARIA changes what assistive technology is told, not how the element behaves, so a role promises behavior the implementation must then provide; the APG's own rule is that no ARIA is better than bad ARIA. Specify landmarks (`header`, `nav`, `main`, `footer`, labelled when repeated), one `h1`, and heading levels that follow structure.
+Use native elements first: `button`, `a href`, `input` with `label`, `select`, `details`/`summary`, `dialog`, `table`. They bring keyboard behavior, names, and states for free. ARIA changes what assistive technology is told, not how the element behaves, so a role promises behavior the implementation must then provide; the APG's own rule is that no ARIA is better than bad ARIA. Specify landmarks (`header`, `nav`, `main`, `footer`, labelled when repeated). Requirement: headings and their levels convey structure (1.3.1). Recommendation: one `h1` per page.
 
 ## Focus order and visibility
 
-- Requirement: focus order preserves meaning (2.4.3); focus is visible (2.4.7); a focused element is not entirely hidden by author content such as sticky headers or cookie banners (2.4.11 Focus Not Obscured (Minimum), AA, new in 2.2).
-- Recommendation: a focus indicator at least 2 CSS px thick with 3:1 contrast between focused and unfocused states (the 2.4.13 Focus Appearance AAA criterion), offset outside the control. Specify `scroll-padding` for sticky regions.
+- Requirement: focus order preserves meaning (2.4.3); focus is visible (2.4.7); a focused element is not entirely hidden by author content such as sticky headers or cookie banners (2.4.11 Focus Not Obscured (Minimum), AA, new in 2.2); a focus ring has at least 3:1 against adjacent colors (1.4.11).
+- Recommendation: a ring at least 2 CSS px thick with 3:1 between its focused and unfocused states (2.4.13 Focus Appearance, AAA), offset outside the control. Specify `scroll-padding` for sticky regions.
 - Specify where focus goes after every consequential change: dialog open and close, route change (to the new `h1` or main region), item deletion (to the next item), and form error (to the summary or first invalid field).
 
 ## Contrast
 
 - Requirement: text 4.5:1, large text (at least 18pt, or 14pt bold, roughly 24px and 18.66px) 3:1 (1.4.3); user-interface component boundaries, states, and meaningful graphics 3:1 against adjacent colors (1.4.11). Logos and incidental or disabled text are exempt from 1.4.3.
-- Method: compute from actual color values (formula in color-surfaces) for every state and mode; report the pair and ratio, or state that it was not computed.
+- Method: run `scripts/contrast.py` ([usage](color-surfaces.md#contrast-methods)) for each pair in every state and mode; paste its output, or state that it was not computed.
 
 ## Target size and pointer input
 
@@ -38,7 +38,8 @@ Use native elements first: `button`, `a href`, `input` with `label`, `select`, `
 
 ## Color independence
 
-- Requirement: color is not the only means of conveying information, indicating an action, or distinguishing an element (1.4.1). Links in body text need a non-color cue (underline) unless they meet 3:1 against surrounding text and gain a cue on hover and focus.
+- Requirement: color is not the only means of conveying information, indicating an action, or distinguishing an element (1.4.1).
+- Recommendation: underline links in body text. Where only color marks them, [technique G183](https://www.w3.org/WAI/WCAG22/Techniques/general/G183) (at least 3:1 against the surrounding text) is one sufficient way to meet 1.4.1; also add a non-color cue on hover and focus.
 
 ## Tables and modals
 

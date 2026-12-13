@@ -24,7 +24,7 @@ Expanding content should animate height or opacity briefly (150–250ms) and mov
 
 ## Motion hierarchy and timing
 
-Assign duration by distance and importance: small state changes 100–150ms, component transitions 150–250ms, large surface or page movement 250–400ms. Longer durations read as sluggish in tools used repeatedly. Ease out (fast start, gentle stop) for entering elements, ease in for exits, ease in-out for movement between two on-screen positions. Animate one primary element per change; stagger lists only briefly and cap the total. Define durations and easings as tokens.
+Assign duration by distance and importance: small state changes 100–150ms, component transitions 150–250ms, large surface or page movement 250–400ms. Longer durations read as sluggish in tools used repeatedly. Ease out (fast start, gentle stop) for entering elements, ease in for exits, ease in-out for movement between two on-screen positions. Animate one primary element per change; stagger lists at most 30 ms per item and 300 ms in total (Heuristic). Define durations and easings as tokens.
 
 ## Reduced motion
 

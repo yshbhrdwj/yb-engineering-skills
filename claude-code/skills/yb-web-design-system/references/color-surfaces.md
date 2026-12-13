@@ -14,7 +14,7 @@ Most of any interface is neutral. Text uses two or three neutral steps (primary,
 
 ## Accent and status
 
-One accent is usually enough; it marks the primary action, selection, and focus. Using the accent for decoration dilutes its signal. Status colors must be distinguishable from each other and from the accent, and never be the only signal (pair with icon, text, or position). Reserve red for destruction and errors; using it as a brand accent makes every primary button look dangerous. Domain conventions vary: in many Western markets green means up and red means down, but East Asian markets often reverse this, so financial products must let the convention follow the market or the user.
+One accent is usually enough; it marks the primary action, selection, and focus. Using the accent for decoration dilutes its signal. Status colors must be distinguishable from each other and from the accent, and never be the only signal (pair with icon, text, or position). If the brand accent is red, give destructive actions a distinct non-colour cue (icon, label or position). Domain conventions vary: in many Western markets green means up and red means down, but East Asian markets often reverse this, so financial products must let the convention follow the market or the user.
 
 ## Light and dark modes
 
@@ -30,7 +30,7 @@ Prefer spacing and alignment to lines. Where lines are needed (tables, dense pan
 
 ## Interactive states
 
-Each interactive role defines rest, hover, pressed, focus, selected, disabled, and (for inputs) invalid. Derive hover and pressed by consistent lightness shifts of the same role (or `color-mix()` with the text color), so every control behaves alike. Focus uses a dedicated ring color with 3:1 contrast against the surrounding background, offset from the control so it is visible on any fill. Disabled lowers contrast and removes affordance but should remain legible enough to read why it is unavailable; prefer explaining the reason to disabling silently.
+Each interactive role defines the states that apply, using the names in the [component contract](components.md#contract-template). Derive hover and pressed by consistent lightness shifts of the same role (or `color-mix()` with the text color), so every control behaves alike. Focus-visible uses a dedicated ring color, offset from the control so it is visible on any fill; contrast and thickness per the [focus rules](accessibility-design.md#focus-order-and-visibility). Disabled lowers contrast and removes affordance but should remain legible enough to read why it is unavailable; prefer explaining the reason to disabling silently.
 
 ## CSS variables
 
@@ -46,7 +46,7 @@ Gradients belong to brand expression, not to every surface. Interpolate them in 
 
 ## Contrast methods
 
-Compute WCAG contrast from relative luminance: ratio = (L1 + 0.05) / (L2 + 0.05), where each channel is linearized from sRGB (c/12.92 if c ≤ 0.04045, else ((c + 0.055)/1.055)^2.4) and L = 0.2126R + 0.7152G + 0.0722B. Requirements are in accessibility-design. Compute against the actual adjacent color, including hover, selected, disabled-with-meaning, and dark variants. Report the computed ratio with the two colors; if you did not compute it, say so. APCA is a perceptual alternative under research; it is useful for tuning but is not the WCAG 2.2 conformance measure.
+Run `python3 <skill-folder>/scripts/contrast.py FG:BG[:text|large|nontext] ...` for each pair and paste its output. It takes hex or `rgb()`/`rgba()`, so pass the sRGB value of an OKLCH token; a translucent background also needs `--bg COLOR`. Requirements are in accessibility-design. Compare against the actual adjacent color, including hover, selected, disabled-with-meaning, and dark variants. If you did not run it, say the ratio was not computed. APCA is a perceptual alternative under research; it is useful for tuning but is not the WCAG 2.2 conformance measure.
 
 ## Spotting muddy or inconsistent color
 

@@ -16,7 +16,7 @@ Spacing expresses grouping; geometry expresses care. Most "looks slightly off" r
 - **Radius scale.** Use a small set (for example 4, 8, 12, 16, 28, full) mapped to component size. Larger components take larger radii; mixing near-identical radii (10, 12, 14) reads as error.
 - **Borders.** Use one or two border weights. Hairlines (`1 / screen scale`) for separators; 1 pt/dp for control outlines. A border, a shadow, and a surface tint on the same element are usually redundant; choose the one that the surface system uses.
 - **Component dimensions.** Share heights across peer controls (input, select, button in one row). Standard minimums: list rows 44 pt on iOS; Material list items 56/72/88 dp for one/two/three lines.
-- **Touch targets.** iOS 44 × 44 pt and Android 48 × 48 dp minimum hit areas (Guideline); WCAG 2.2 target size minimum 24 × 24 CSS px (Required where WCAG applies). The visual can be smaller if the hit area is extended and does not overlap neighbors.
+- **Touch targets.** iOS 44 × 44 pt and Android 48 × 48 dp minimum hit areas (Guideline); WCAG 2.2 target size minimum 24 × 24 pt/dp (Required where WCAG applies; [Common thresholds](../SKILL.md#common-thresholds)). The visual can be smaller if the hit area is extended and does not overlap neighbors.
 
 ## Optical alignment
 
@@ -44,7 +44,7 @@ Geometric centering aligns bounding boxes; people perceive mass. Correct optical
 
 ## Defects to detect
 
-Equal spacing between unrelated groups; inconsistent card padding for the same hierarchy; nested radii that are not concentric; gutters that change between screens; icon glyphs vertically off-center from their label; mixed icon families; one-off margins that fix one screen while the component stays wrong; targets smaller than the minimum with no extended hit area.
+Equal spacing between unrelated groups; inconsistent card padding for the same hierarchy; nested radii that are not concentric; gutters that change between screens; icon glyphs vertically off-center from their label; mixed icon families; one-off margins that fix one screen while the component stays wrong; targets below the sizes in [Common thresholds](../SKILL.md#common-thresholds) with no extended hit area.
 
 ## Verify
 
