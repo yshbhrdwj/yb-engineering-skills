@@ -52,7 +52,7 @@ Material motion uses spring-based schemes in Expressive (spatial springs for mov
 
 ## Accessibility
 
-TalkBack labels and roles; 48 × 48 dp targets; font scale up to 200% with nonlinear scaling; Switch Access and keyboard focus order; color correction and high-contrast text settings; never disable font scaling globally.
+TalkBack labels and roles; 48 × 48 dp targets (Guideline; [Common thresholds](../SKILL.md#common-thresholds)); font scale up to 200% with nonlinear scaling; Switch Access and keyboard focus order; color correction and high-contrast text settings; never disable font scaling globally.
 
 ## Defects to detect
 

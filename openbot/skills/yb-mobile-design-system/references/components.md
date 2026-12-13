@@ -9,7 +9,7 @@ Specify a component with these fields; omit a field only when it truly does not 
 1. **Purpose and use**: the job, when to use it, and the nearest alternative it should not replace.
 2. **Anatomy**: named parts (container, leading element, label, supporting text, trailing element, indicator).
 3. **Hierarchy**: which part is read first and why.
-4. **Geometry**: height, padding, gap, radius, border, and icon size as semantic tokens; minimum target size.
+4. **Geometry**: height, padding, gap, radius, border, and icon size as semantic tokens; minimum target size ([Common thresholds](../SKILL.md#common-thresholds)).
 5. **Type and color**: type roles and color roles per part, in both themes.
 6. **States**: default, pressed, focused (keyboard and switch access), selected or checked, disabled, loading, success, error, empty, and dragged, only where the component supports them. Each changes at least one non-color property. Loading and failure behavior says what the user sees and can do.
 7. **Gestures, keyboard, and accessibility**: supported gestures and their visible alternatives; keyboard type and return action for inputs; role, name source, state and value exposure, grouping, announcements, behavior at the largest text size.
@@ -37,8 +37,8 @@ Shared rules that apply to every component:
 ## Actions
 
 - **Primary button**: one per view or section; filled; label is a specific verb ("Pay $24.00", "Save workout"). Height 44–56 depending on product density; full width on compact phones for primary flows, intrinsic width otherwise. Loading shows progress inside the button and blocks duplicates. Defects: multiple competing primaries; generic labels ("Submit", "OK"); disabled primaries with no explanation of what is missing.
-- **Secondary and tertiary**: tonal, outlined, or text buttons; visibly lower emphasis but still clearly tappable (3:1 boundary contrast for outlined).
-- **Icon button**: 24 icon in a 44 pt / 48 dp target; accessible name; tooltip or long-press label on Android where helpful. Toggle icon buttons expose selected state.
+- **Secondary and tertiary**: tonal, outlined, or text buttons; visibly lower emphasis but still clearly tappable (3:1 boundary contrast for outlined buttons where required ([Common thresholds](../SKILL.md#common-thresholds))).
+- **Icon button**: 24 icon in a 44 pt (iOS) / 48 dp (Android) target (Guideline; [Common thresholds](../SKILL.md#common-thresholds)); accessible name; tooltip or long-press label on Android where helpful. Toggle icon buttons expose selected state.
 - **Floating action**: Android FAB for the primary constructive action; avoid on iOS unless the product design system deliberately uses it. Keep clear of navigation bars and snackbars.
 - **Segmented control / button group**: two to five mutually exclusive options of the same type; equal widths when labels allow; selected state not by color alone.
 - **Destructive actions**: separated from safe actions, destructive styling, confirmation that names the consequence, undo when feasible instead of confirmation for reversible deletes.

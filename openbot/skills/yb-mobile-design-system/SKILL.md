@@ -29,10 +29,26 @@ Escalate only when a shared token or component causes the defect, and say so. Ne
 For every review or audit, do all three steps; they catch what reading alone misses.
 
 1. **Sweep.** Run the static sweep in [audit-qa](references/audit-qa.md) over the whole scope before judging files one by one. Each hit is a candidate to confirm, not a finding.
-2. **Compute.** Calculate contrast for every text, icon, and boundary color pair in scope with the formula in audit-qa. Never estimate contrast by eye.
+2. **Compute.** Run `scripts/contrast.py` (in this skill's folder; usage in [audit-qa](references/audit-qa.md#contrast-computation)) on every text, icon, and boundary color pair in scope and paste its output. Never estimate contrast by eye.
 3. **Gate.** Before reporting, each finding needs a location, evidence (source, rendered, measured, tested, or assumed), a user effect or authority conflict, a strength, a root-cause fix, and a retest. Check the authority's accepted exceptions first; drop anything without an effect.
 
 Strength: **Required** only when a named criterion is actually failed (WCAG 1.4.3 at 2.8:1). Platform guidance such as 44 pt targets is **Guideline**. Then **Heuristic**. **Taste** is never a defect.
+
+## Common thresholds
+
+Apply these labels wherever a threshold is mentioned. "Required" means where WCAG applies.
+
+| Item | Rule | Strength |
+| --- | --- | --- |
+| Text contrast | 4.5:1; large text 3:1 | Required (1.4.3) |
+| Non-text contrast | 3:1 for boundaries, icons, focus and state indicators | Required (1.4.11) |
+| Target size | 24 × 24 pt/dp, or the spacing exception | Required (2.5.8) |
+| Target size | 44 × 44 pt (iOS), 48 × 48 dp (Android) | Guideline |
+| Auto-moving content over 5 s beside other content | Can be paused, stopped, or hidden, unless essential | Required (2.2.2, A) |
+| Reduce Motion setting | Honored | Guideline |
+| Dark appearance | Supported | Guideline; Required only if the design authority demands it |
+
+Large text: at least 24 pt/dp regular or at least 18.66 pt/dp bold. WCAG's 18 pt and 14 pt are CSS points; for apps, [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/) replaces CSS px with density-independent units (iOS pt, Android dp).
 
 ## Design
 
@@ -58,8 +74,8 @@ Strength: **Required** only when a named criterion is actually failed (WCAG 1.4.
 ## Verify
 
 - Mode 1: the diff, plus one rendered state if a simulator, emulator, or preview exists.
-- Mode 2: representative states, largest text, both themes, each platform where behavior differs.
-- Modes 3–4: primary journey with loading, empty, and error states; small and large phones; tablet if supported; largest text; dark theme; screen reader where possible.
+- Mode 2: representative states, largest text, each theme the app ships, each platform where behavior differs.
+- Modes 3–4: primary journey with loading, empty, and error states; small and large phones; tablet if supported; largest text; dark theme if the app ships one (see [Common thresholds](#common-thresholds)); screen reader where possible.
 
 With device tools, use the rendered-inspection commands in audit-qa. Without them, say "not rendered" and list the minimum outstanding checks.
 

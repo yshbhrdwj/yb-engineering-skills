@@ -14,7 +14,7 @@ A direction is a small set of decisions that makes every later choice predictabl
    - Interaction language: native or branded feedback, gesture vocabulary, haptic use.
    - Motion: purpose, tempo, signature moments.
    - Brand expression: where identity appears (display type, signature color, illustration, motion, copy voice).
-4. **Check constraints.** Platform conventions, accessibility at the largest text and in dark theme, implementation cost in the actual stack, existing brand assets.
+4. **Check constraints.** Platform conventions, accessibility at the largest text size, dark theme if the app ships one ([Common thresholds](../SKILL.md#common-thresholds)), implementation cost in the actual stack, existing brand assets.
 5. **Name the boundary.** One sentence on what the product must not feel like.
 
 ## Direction brief
