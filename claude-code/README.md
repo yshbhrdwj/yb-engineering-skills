@@ -1,6 +1,6 @@
 # Claude Code edition
 
-Copy the twelve complete folders from `skills/` into `~/.claude/skills/` or `<project>/.claude/skills/`. The source repository installer supports dry runs, backups and migration. Restart the session if discovery does not refresh.
+Copy the thirteen complete folders from `skills/` into `~/.claude/skills/` or `<project>/.claude/skills/`. The source repository installer supports dry runs, backups and migration. Restart the session if discovery does not refresh.
 
 ```text
 /yb-software-engineer Fix the defect and verify the affected behavior.
@@ -8,7 +8,7 @@ Copy the twelve complete folders from `skills/` into `~/.claude/skills/` or `<pr
 /yb-merge-pr Merge this PR after checking its exact head, reviews and CI.
 ```
 
-Descriptions support matching requests automatically. Invocation does not authorize an unrequested merge, deployment or external message. Skills omit model/effort overrides and respect host routing, project instructions and session permissions. [Official skills documentation](https://code.claude.com/docs/en/skills)
+Descriptions support matching requests automatically. `yb-merge-pr` and `yb-release-operator` set `disable-model-invocation: true`, so they run only when you type `/yb-merge-pr` or `/yb-release-operator`. Invocation does not authorize an unrequested merge, deployment or external message. Skills omit model/effort overrides and respect host routing, project instructions and session permissions. [Official skills documentation](https://code.claude.com/docs/en/skills)
 
 Reviewers use `context: fork` and `background: false`, receiving raw target artifacts and explicit requirements rather than the author's conversation. Code/security reviewers use the built-in read-only Explore agent. The frontend reviewer uses a general-purpose fork so available browser/MCP tools are not excluded by Explore's restricted toolset. Frontend review remains report-only by workflow and normal host permissions; the general-purpose agent is not a tool-enforced read-only sandbox. Custom agent overrides and unavailable tools must be checked rather than assumed. Reports state what was actually exercised; foreground mode waits for the result without granting permissions. [Official subagent documentation](https://code.claude.com/docs/en/sub-agents)
 

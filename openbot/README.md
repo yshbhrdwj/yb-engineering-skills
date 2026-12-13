@@ -4,7 +4,7 @@ For [OpenBot](https://github.com/nightly-labs/openbot) agents. Each skill is a s
 
 ## Add skills to an agent
 
-In the agent's Skills panel, add a skill from GitHub with a folder link. One link can list all twelve; pick the ones the agent needs:
+In the agent's Skills panel, add a skill from GitHub with a folder link. One link can list all thirteen; pick the ones the agent needs:
 
 ```text
 https://github.com/yshbhrdwj/yb-engineering-skills/tree/main/openbot/skills
@@ -22,7 +22,7 @@ Skills in `~/.agents/skills/` are shared by every agent on the computer. Use the
 | Principal engineer or architect | `yb-solution-architect`, `yb-product-strategist`, `yb-security-privacy` |
 | Engineer | `yb-software-engineer` |
 | Front-end engineer | `yb-frontend-engineer`, `yb-web-design-system`, `yb-mobile-design-system` |
-| Reviewer, tester and release | `yb-code-reviewer`, `yb-frontend-reviewer`, `yb-qa-engineer`, `yb-security-privacy`, `yb-merge-pr`, `yb-release-operator` |
+| Reviewer, tester and release | `yb-code-reviewer`, `yb-frontend-reviewer`, `yb-qa-engineer`, `yb-security-privacy`, `yb-merge-pr`, `yb-release-operator`, `yb-incident-responder` |
 
 A separate reviewer agent provides the independence that Claude Code gets from a forked reviewer. Give it the requirements and raw artifacts, not the author's conclusions. See the [handoffs](../SDLC-WORKFLOW.md).
 

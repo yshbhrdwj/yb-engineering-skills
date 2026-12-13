@@ -1,7 +1,7 @@
 # YB Engineering Skills
 
 
-Twelve focused skills for **Claude Code and Codex**. Small changes take a short path: inspect the affected code, reuse what fits, implement, and run relevant checks. Deeper design and independent review follow the risk of the change.
+Thirteen focused skills for **Claude Code and Codex**. Small changes take a short path: inspect the affected code, reuse what fits, implement, and run relevant checks. Deeper design and independent review follow the risk of the change.
 
 ## Choose a skill
 
@@ -17,8 +17,9 @@ Twelve focused skills for **Claude Code and Codex**. Small changes take a short 
 | [`yb-frontend-reviewer`](codex/skills/yb-frontend-reviewer/SKILL.md) | Independent web and mobile UX, visual, accessibility and native-interaction findings |
 | [`yb-security-privacy`](codex/skills/yb-security-privacy/SKILL.md) | Demonstrable abuse paths, authorization and personal-data lifecycle |
 | [`yb-qa-engineer`](codex/skills/yb-qa-engineer/SKILL.md) | Risk-based web, mobile and service tests, requirement coverage and readiness evidence |
-| [`yb-merge-pr`](codex/skills/yb-merge-pr/SKILL.md) | Authorized PR merges with review, CI and exact-head checks |
-| [`yb-release-operator`](codex/skills/yb-release-operator/SKILL.md) | Authorized releases, incidents, recovery and maintenance |
+| [`yb-merge-pr`](codex/skills/yb-merge-pr/SKILL.md) | Authorized PR merges with review, CI and exact-head checks; run it by name |
+| [`yb-release-operator`](codex/skills/yb-release-operator/SKILL.md) | Authorized releases, migrations, maintenance and retirement; run it by name |
+| [`yb-incident-responder`](codex/skills/yb-incident-responder/SKILL.md) | Live incident diagnosis, bounded mitigation and postmortem |
 
 Links open the Codex edition. The [Claude Code edition](claude-code/skills) has the same task instructions with native reviewer-fork metadata. The [OpenBot edition](openbot/README.md) has them as spec-only folders that an OpenBot agent adds from a GitHub link. Claude code/security reviews use Explore; frontend review uses a foreground general-purpose fork so available browser tools can be used under normal permissions. No skill pins a model or effort or grants extra permissions; host subagent routing still applies.
 
@@ -60,7 +61,7 @@ Use $yb-web-design-system to redesign this marketing site and record the design 
 Use $yb-mobile-design-system to fix the icon-label spacing in PrimaryButton using our tokens.
 ```
 
-Claude Code uses `/yb-software-engineer`, `/yb-code-reviewer`, and so on. Automatic selection is enabled for matching requests. Invocation never authorizes an otherwise unrequested deployment, merge or external message.
+Claude Code uses `/yb-software-engineer`, `/yb-code-reviewer`, and so on. Matching requests select a skill automatically, except `yb-merge-pr` and `yb-release-operator` in Claude Code and Codex: they act on real systems, so run them by name. Invocation never authorizes an otherwise unrequested deployment, merge or external message.
 
 ## Optional Claude hooks
 

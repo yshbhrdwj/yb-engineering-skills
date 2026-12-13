@@ -11,22 +11,25 @@ Carry artifact version/source, outcome/scope, stable requirement IDs, accepted/p
 | Stage | Skill | Principal handoff |
 | --- | --- | --- |
 | Discover, validate, define UX/scope | `yb-product-strategist` | Idea/evidence → product brief, journeys, requirements, metrics, assumptions |
-| Design system | `yb-solution-architect` | Brief/current system → contracts, data/failure model, decisions, delivery increments |
+| System design | `yb-solution-architect` | Brief/current system → contracts, data/failure model, decisions, delivery increments |
+| Web design system | `yb-web-design-system` | Accepted goals and current UI → web direction, tokens, component contracts, design document |
+| Mobile design system | `yb-mobile-design-system` | Product intent and current app → direction, tokens, component contracts, acceptance checks |
 | Implement | `yb-software-engineer` | Requirements/design → working slices, migrations, tests, actual checks |
-| Design/build frontend | `yb-frontend-engineer` | Journeys/brand/contracts → visual system, interactive UI, responsive/accessibility evidence |
+| Build frontend | `yb-frontend-engineer` | Journeys, accepted design and contracts → interactive UI built to the accepted design, with responsive and accessibility evidence |
 | Review frontend | `yb-frontend-reviewer` | Rendered UI/code/criteria → grounded UX, visual, accessibility, interaction findings |
 | Verify quality | `yb-qa-engineer` | Requirements/build/risks → test evidence, defects, UX/NFR coverage, residual gaps |
 | Review code | `yb-code-reviewer` | Diff/contracts/workload → behavior, concurrency, performance, and consequential design findings |
 | Land reviewed changes | `yb-merge-pr` | Exact head/reviews/checks → authorized merge or precise blocker |
 | Assess trust/data risks | `yb-security-privacy` | Relevant lifecycle artifacts → threat/privacy findings and remediation evidence |
 | Release and operate | `yb-release-operator` | Candidate/evidence → rollout/recovery, executed checks if authorized, operational record |
+| Live incident | `yb-incident-responder` | Symptom and evidence → cause or open hypotheses, authorized mitigation, postmortem |
 | Learn, maintain, retire | Product + operations + affected specialists | Outcomes/incidents/cost → revised brief, maintenance, deprecation/export/deletion plan |
 
 Check skill availability; missing specialists remain explicit gaps, with bounded fallback work assigned by competence. No hard dependencies or automatic orchestration are implied.
 
 ## Apply proportionately
 
-- Small fixes may start at diagnosis/testing; new products benefit from discovery/design. Incidents start with authorized containment, not a product workshop.
+- Small fixes may start at diagnosis/testing; new products benefit from discovery/design. Incidents start with `yb-incident-responder` and authorized containment, not a product workshop.
 - Security, privacy, accessibility, and operability start early. Product acceptance, code review, and test execution serve different purposes.
 - Independent reviewers form initial findings from raw artifacts, then reconcile duplicate causes and conflicting evidence. Delegate only when useful.
 - Contradictory requirements return to product/architecture. Implementation convenience does not authorize dropping accepted behavior.
