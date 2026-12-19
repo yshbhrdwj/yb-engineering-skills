@@ -1,9 +1,13 @@
 """Exit codes of the review verdict checker, run the way a gate runs it."""
 from pathlib import Path
+from statistics import median
 import subprocess
 import sys
 import tempfile
+from time import process_time
 import unittest
+
+from scripts import check_verdict
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/check_verdict.py"
@@ -137,6 +141,134 @@ class CheckVerdictTests(unittest.TestCase):
         self.assert_invalid(finding(2, "Low"), last=line("GREEN", low=1))
 
     # False-green regressions
+    def test_revision_two_rejects_labels_and_unknown_headings(self):
+        shapes = (
+            "### 🔴 {severity}: Sample defect",
+            "### Sample defect: {severity}",
+            "### Sample defect, {severity}",
+            "### Sample defect (severity: {severity})",
+            "### Finding 1: {severity}: Sample defect",
+            "<h3>{severity}: Sample defect</h3>",
+            "<h3>F1 [{severity}] Sample defect</h3>",
+            "#### Unexpected subsection",
+            "### P0: Sample defect",
+            "## S4: Sample defect",
+            "# Context for F12",
+            "No {severity} findings. {severity}: Sample defect",
+            "- {severity}: none. Extra issue: {severity}",
+            "Severity mapping: P1 = {severity}; {severity}: Sample defect",
+        )
+        labels = (
+            "Sample defect: {severity}",
+            "Sample defect ({severity} severity)",
+            "Severity: {severity}",
+            "[ ] {severity}: Sample defect",
+            "Review uncovered a problem, {severity}, in the sample",
+            "Sample defect — {severity}, verify the path",
+            "Sample defect ({severity}) needs attention",
+            "Sample defect [{severity}] needs attention",
+            "✅ __{severity}__: Sample defect",
+        )
+        for severity in ("Critical", "High", "Medium", "Low"):
+            for shape in (*shapes, *(wrapper.format(label=label) for label in labels
+                                     for wrapper in ("{label}", "#### {label}", "- {label}",
+                                                     "> > {label}", "| route | {label} |"))):
+                with self.subTest(severity=severity, shape=shape):
+                    self.assert_invalid(shape.format(severity=severity) + "\n", last=line("GREEN"))
+
+    def test_revision_two_accepts_references_prose_and_explicit_exceptions(self):
+        for shape in (
+            "#### Open questions\n- F1: is the route public?",
+            "F1 and F2 were reviewed.",
+            "- High-volume routes were sampled.",
+            "- Critical paths were checked.",
+            "## High-level summary",
+            "The path uses `arr[high]` and ``nums[low]``.",
+            "- See [Low-level driver](https://example.test/driver).",
+            "[Severity: High](https://example.test/guide) is the reference title.",
+            "- P0 — Critical",
+            "High = P1",
+            "| P0 | Critical |",
+            "Severity mapping: P0 maps to Critical; P1 maps to High.",
+            "Severity mapping: P0 — Critical, P1 — High",
+            "Severity mapping: P0: Critical; P1: High",
+            "- High: none",
+            "Critical: 0",
+            "#### **Scope**",
+            "<h4>Summary</h4>",
+            "No Critical, High, or Medium findings.",
+            "Without High and Medium severity issues.",
+            "Zero Critical/High/Medium defects.",
+            "No High nor Low findings.",
+            "- No High, Medium and Low issues were found.",
+        ):
+            with self.subTest(shape=shape):
+                self.check(report(shape + "\n", last=line("GREEN")), GREEN)
+
+    def test_confidence_values_and_notes_inside_a_finding(self):
+        for value in ("high", "MEDIUM", "low"):
+            for label in ("- **Confidence:**", "Confidence:"):
+                for note in ("", " (checked the call site)"):
+                    with self.subTest(value=value, label=label, note=note):
+                        block = finding(1, "High").replace("- **Confidence:** high", f"{label} {value}{note}")
+                        self.check(report(block, last=line("RED", high=1)), RED)
+
+    def test_bad_confidence_fields_and_labels_in_the_note_are_rejected(self):
+        for field in ("Confidence: critical", "Confidence: high; High: Sample defect",
+                      "Confidence: low\n- **Confidence:** high", "Confidence: high extra words"):
+            with self.subTest(field=field):
+                block = finding(1, "Low").replace("- **Confidence:** high", field)
+                self.assert_invalid(block, last=line("GREEN", low=1))
+        self.assert_invalid("Confidence: high\n", last=line("GREEN"))
+        self.assert_invalid(finding(1, "Low") + "### Summary\nConfidence: low\n", last=line("GREEN", low=1))
+
+    def test_standalone_and_emphasised_severity_labels_are_not_prose(self):
+        for text in ("- High", "**High** Sample defect", "### F1 [Low] Sample defect: High"):
+            with self.subTest(text=text):
+                extra = finding(1, "Low").partition("\n")[2] if text.startswith("### F1") else ""
+                self.assert_invalid(text + "\n" + extra, last=line("GREEN", low=1 if extra else 0))
+        self.check(report("## **Critical paths**\n", last=line("GREEN")), GREEN)
+        self.check(report("Scope: High‑volume paths.\n", last=line("GREEN")), GREEN)
+
+    def test_partially_reviewed_coverage_is_not_complete(self):
+        for status in ("partially reviewed", "Partially — auth not read", "not complete, auth not read"):
+            with self.subTest(status=status):
+                text = f"- **Coverage:** {status}\n\n"
+                self.check(text + line("GREEN"), INVALID)
+                self.check(text + line("YELLOW", coverage="partial"), YELLOW)
+
+    def test_filled_skill_template_keeps_each_verdict_colour(self):
+        skill = (ROOT / "codex/skills/yb-code-reviewer/SKILL.md").read_text(encoding="utf-8")
+        template = skill.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        for severity, totals, expected in (("Low", {"low": 1}, GREEN),
+                                           ("Medium", {"medium": 1}, YELLOW),
+                                           ("High", {"high": 1}, RED)):
+            with self.subTest(severity=severity):
+                block = (template.replace("Critical|High|Medium|Low", severity)
+                         .replace("<one-line title>", "Sample defect")
+                         .replace("introduced | worsened | pre-existing", "introduced")
+                         .replace("reproduced (command) | traced (files) | reasoned (unconfirmed)",
+                                  "traced (sample.py)")
+                         .replace("Required (criterion) | Guideline | Heuristic", "Required (contract)")
+                         .replace("high | medium | low", "high"))
+                colour = ("GREEN", "YELLOW", "RED")[expected]
+                self.check(report(block + "\n", last=line(colour, **totals)), expected)
+
+    def test_long_space_runs_scale_with_input_size(self):
+        def duration(size):
+            text = report("- " + " " * size + "- High" + " " * size + "x\n", last=line("GREEN"))
+            start = process_time()
+            try:
+                check_verdict.check(text)
+            except check_verdict.ReportError:
+                pass  # This check measures parser cost independently of the verdict.
+            return process_time() - start
+
+        small = median(duration(4096) for _ in range(3))
+        large = median(duration(16384) for _ in range(3))
+        # Four times the input. CPU time, a median, and a noise floor avoid wall-clock flakiness.
+        self.assertLess(large, max(0.05, 10 * small), f"CPU seconds: {small:.5f} → {large:.5f}")
+
     def test_noncanonical_finding_shapes_are_rejected_without_fields(self):
         for heading in (
             "### High: SQL injection",

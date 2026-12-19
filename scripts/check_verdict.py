@@ -23,28 +23,48 @@ VERDICT = re.compile(
     r"unconfirmed=(?P<unconfirmed>[0-9]+) \| coverage=(?P<coverage>complete|partial)"
 )
 VERDICT_LIKE = re.compile(r"\W*VERDICT\s*:", re.IGNORECASE)
-HEADING = re.compile(r" {0,3}#{1,6}(?:\s|$)")
-MARKDOWN_PREFIX = re.compile(r"\s*(?:(?:>\s*|(?:#{1,6}|[-+*]|[0-9]+[.)])(?:\s+|$))\s*)+")
-LABEL_MARKUP = re.compile(r"[*_`]+")
-FINDING = re.compile(rf"### F([1-9][0-9]*) \[({SEVERITY_NAMES})\] \S.*")
-FINDING_ID = re.compile(r"F[0-9]+\b", re.IGNORECASE)
-BRACKETED_SEVERITY = re.compile(rf"\[\s*(?:{SEVERITY_NAMES})\b|\(\s*(?:{SEVERITY_NAMES})\s*\)", re.IGNORECASE)
-SEVERITY_LABEL = re.compile(rf"(?:{SEVERITY_NAMES})\b", re.IGNORECASE)
-SEVERITY_TITLE = re.compile(r"\s*(?:[:\-\u2013\u2014]|$)")
-SEVERITY_ANNOTATION = re.compile(
-    rf"^Severity\s*:\s*(?:{SEVERITY_NAMES})\b|\s+[-\u2013\u2014]\s+(?:{SEVERITY_NAMES})\s*(?:#+\s*)?$",
+HEADING = re.compile(r"(#{1,6})(?: |$)")
+HTML_HEADING = re.compile(r"<h([1-6])\b[^<>]*>", re.IGNORECASE)
+MARKDOWN_PREFIX = re.compile(r"(?:> *|(?:[-+*]|[0-9]+[.)]) +|\[[ xX]\] +)*")
+EMPHASIS = re.compile(r"[*_]+|</?(?:strong|em|b|i)>", re.IGNORECASE)
+EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0E\uFE0F\u200D]+")
+LINK = re.compile(r"\[[^\[\]]*\]\([^()]*\)")
+FINDING = re.compile(rf"### F([1-9][0-9]*) \[({SEVERITY_NAMES})\] (\S.*)")
+PROJECT_CODE = r"[PS][0-4]"
+FINDING_REFERENCE = re.compile(rf"\b(?:F[0-9]+|{PROJECT_CODE})\b", re.IGNORECASE)
+SEVERITY_WORD = rf"(?<![\w\u2010\u2011-])(?:{SEVERITY_NAMES})(?![\w\u2010\u2011-])"
+SEVERITY = re.compile(SEVERITY_WORD, re.IGNORECASE)
+EMPHASISED_SEVERITY = re.compile(rf"(?:\*+|_+)(?:{SEVERITY_NAMES})(?:\*+|_+)(?= |$)", re.IGNORECASE)
+SEVERITY_LABEL = re.compile(
+    rf"{SEVERITY_WORD}(?= *:| severity\b)|(?:[:,\u2013\u2014]|(?<!\w)-) *{SEVERITY_WORD}"
+    rf"|\[ *{SEVERITY_WORD} *\]|\( *{SEVERITY_WORD} *\)",
     re.IGNORECASE,
 )
-SECTION = re.compile(r"(Checked and fine|Coverage|Open questions)\s*(?::\s*|$)(.*)", re.IGNORECASE)
+ABSENCE = re.compile(
+    rf"\b(?:no|zero|without) {SEVERITY_WORD}"
+    rf"(?:(?: *, *(?:(?:and|or|nor) )?| */ *| (?:and|or|nor) ){SEVERITY_WORD})*"
+    r"(?: severity)? (?:findings?|issues?|defects?)\b",
+    re.IGNORECASE,
+)
+ZERO_COUNT = re.compile(rf"{SEVERITY_WORD} *: *(?:none|0)", re.IGNORECASE)
+MAPPING_SEPARATOR = r" *(?:[=:\u2013\u2014\u2192|]|-) *"
+MAPPING = re.compile(
+    rf"(?:{PROJECT_CODE}{MAPPING_SEPARATOR}{SEVERITY_WORD}|{SEVERITY_WORD}{MAPPING_SEPARATOR}{PROJECT_CODE})",
+    re.IGNORECASE,
+)
+SECTION = re.compile(
+    r"(Summary|Scope|Findings|Severity mapping|Checked and fine|Coverage|Open questions|Verdict)(?: *: *(.*))?",
+    re.IGNORECASE,
+)
 OTHER_FIELD = re.compile(
-    r"(?:Location|Path / trigger|Impact|Strength \(design findings\)|Fix|Regression check|Confidence)\s*:",
+    r"(?:Location|Path / trigger|Impact|Strength \(design findings\)|Fix|Regression check) *:",
     re.IGNORECASE,
 )
-COVERAGE_STATUS = re.compile(r"(complete|partial|incomplete)\b", re.IGNORECASE)
+COVERAGE_STATUS = re.compile(r"(complete|partial(?:ly)?|incomplete|not complete)\b", re.IGNORECASE)
 # Bold is optional, so a finding written without it is not skipped.
 FIELD = re.compile(
-    r"\s*(?:(?:[-*+]|[0-9]+[.)])\s+)?(?:[*_]{1,3}(?=(?:Provenance|Evidence)\s*[:*_])|(?=(?:Provenance|Evidence)\s*:))"
-    r"(Provenance|Evidence)\s*:?[*_]*\s*:?\s*(.*)", re.IGNORECASE
+    r"(?:(?:[-*+]|[0-9]+[.)]) )?[*_]*(Provenance|Evidence|Confidence) *[*_]* *:[*_]* *(.*)",
+    re.IGNORECASE,
 )
 # The value may be followed by a note, but not by the template's other choices.
 NOTE = r"(?=$|\s*[(;,:.\u2013\u2014]|\s+-\s)"
@@ -52,6 +72,7 @@ VALUES = {
     "provenance": re.compile(r"(introduced|worsened|pre-existing)" + NOTE),
     "evidence": re.compile(r"(reproduced|traced|reasoned)" + NOTE),
 }
+CONFIDENCE = re.compile(r"(high|medium|low)" + NOTE, re.IGNORECASE)
 # These two values lower the verdict, so their note must not claim otherwise.
 CONTRADICTIONS = {
     "pre-existing": r"\b(?:introduced|worsened|made\s+worse)\b",
@@ -59,12 +80,33 @@ CONTRADICTIONS = {
 }
 FENCE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
 FENCE_RUN = re.compile(r"`{3,}|~{3,}")
-INLINE_CODE = re.compile(r"(?<!`)(`{3,})(?!`).*?(?<!`)\1(?!`)")
+BACKTICKS = re.compile(r"`+")
 LIST_ITEM = re.compile(r" *(?:[-+*]|[0-9]{1,9}[.)]) {1,4}(?=\S|$)")
 
 
 class ReportError(ValueError):
     pass
+
+
+def mask_inline_code(text: str) -> str:
+    """Mask matched runs of equal length, leaving unmatched backticks visible."""
+    runs = list(BACKTICKS.finditer(text))
+    if len(runs) < 2:
+        return text
+    next_end, pairs = {}, {}
+    for run in reversed(runs):
+        width = run.end() - run.start()
+        if width in next_end:
+            pairs[run.start()] = next_end[width]
+        next_end[width] = run.end()
+
+    parts, end = [], 0
+    for run in runs:
+        if run.start() >= end and run.start() in pairs:
+            parts.extend((text[end:run.start()], "\x00"))
+            end = pairs[run.start()]
+    parts.append(text[end:])
+    return "".join(parts)
 
 
 def outside_fences(lines: list[str]) -> list[str]:
@@ -81,7 +123,7 @@ def outside_fences(lines: list[str]) -> list[str]:
                     list_indents.pop()
             marker = FENCE.match(text)
             # Only matching backtick delimiters on the same line are inline code.
-            if not marker and FENCE_RUN.search(INLINE_CODE.sub("", text)):
+            if not marker and FENCE_RUN.search(mask_inline_code(text)):
                 raise ReportError(f"line {number}: start a code fence on its own line")
             fence = marker.group(1) if marker else None
             if fence:
@@ -102,14 +144,29 @@ def outside_fences(lines: list[str]) -> list[str]:
     return output
 
 
-def looks_like_finding(text: str, structural: bool) -> bool:
-    """Identify finding markers on visible headings, list items and table cells."""
-    if FINDING_ID.match(text) or BRACKETED_SEVERITY.match(text):
-        return True
-    if structural and (BRACKETED_SEVERITY.search(text) or SEVERITY_ANNOTATION.search(text)):
-        return True
-    severity = SEVERITY_LABEL.match(text)
-    return bool(severity and (structural or SEVERITY_TITLE.match(text, severity.end())))
+def visible_words(text: str) -> str:
+    return " ".join(EMOJI.sub("", EMPHASIS.sub("", text)).split())
+
+
+def without_prefix(text: str) -> str:
+    return text[MARKDOWN_PREFIX.match(text).end():]
+
+
+def has_severity_label(text: str) -> bool:
+    """Check the visible text left after removing the explicitly allowed uses."""
+    masked = LINK.sub("\x00", mask_inline_code(text))
+    text = visible_words(masked)
+    prefix, separator, mapping = text.partition(":")
+    if separator and prefix.strip().lower() == "severity mapping":
+        text = mapping.lstrip()
+        if all(MAPPING.fullmatch(part.strip()) for part in re.split(r"[,;]", text)):
+            return False
+    if ZERO_COUNT.fullmatch(text) or MAPPING.fullmatch(text.strip("|").strip()):
+        return False
+    text = ABSENCE.sub("\x00", text)
+    return bool(SEVERITY.fullmatch(text) or EMPHASISED_SEVERITY.match(masked) or SEVERITY_LABEL.search(text) or (
+        "|" in text and any(SEVERITY.fullmatch(cell.strip()) for cell in text.split("|"))
+    ))
 
 
 def note_contradicts(value: str, note: str) -> bool:
@@ -131,27 +188,50 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
             after_blank = True
             continue
 
-        prefix = MARKDOWN_PREFIX.match(text)
-        content = text[prefix.end():] if prefix else text.lstrip()
-        label = LABEL_MARKUP.sub("", content)
-        structural = bool(prefix) or content.startswith(("*", "_", "`"))
+        raw = " ".join(text.split())
+        content = without_prefix(raw)
+        depth = 0
+        if heading := HEADING.match(content):
+            depth = len(heading[1])
+            content = without_prefix(re.sub(r" +#+$", "", content[heading.end():]))
+        elif heading := HTML_HEADING.match(content):
+            depth = int(heading[1])
+            content = without_prefix(re.sub(rf"</h{depth} *>\s*$", "", content[heading.end():], flags=re.I).strip())
+
+        label = visible_words(content)
         section = SECTION.fullmatch(label)
-        field = FIELD.match(text)
+        field = FIELD.fullmatch(raw)
         if heading := FINDING.fullmatch(text.rstrip()):
             if heading.group(1) != str(len(found) + 1):
                 raise ReportError(f"line {number}: expected finding ID F{len(found) + 1}")
+            if has_severity_label(heading[3]):
+                raise ReportError(f"line {number}: extra severity label in the finding title")
             current = {"severity": heading.group(2)}
             found.append(current)
             continuation = None
+        elif depth >= 3 and (not section or section[2] is not None):
+            raise ReportError(f"line {number}: expected a finding heading or a known section name")
+        elif depth and FINDING_REFERENCE.search(visible_words(LINK.sub("\x00", mask_inline_code(content)))):
+            raise ReportError(f"line {number}: finding markers require a valid finding heading")
+        elif field and field[1].lower() == "confidence":
+            value = CONFIDENCE.match(field[2])
+            if current is None or "confidence" in current or not value:
+                raise ReportError(f"line {number}: unexpected, repeated or unknown confidence")
+            if has_severity_label(field[2][value.end():]):
+                raise ReportError(f"line {number}: severity label in the Confidence note")
+            current["confidence"] = value[1]
+            continuation = None
+        elif has_severity_label(content):
+            raise ReportError(f"line {number}: severity label outside a finding heading")
         elif section:
             current = None
             continuation = None
             if section[1].lower() == "coverage":
-                continuation = [section[2]]
+                continuation = [section[2] or ""]
                 notes.append((number, "coverage", continuation))
         elif field:
-            name = field.group(1).lower()
-            stated = field.group(2).strip()
+            name = field[1].lower()
+            stated = field[2]
             value = VALUES[name].match(stated)
             if current is None or name in current or not value:
                 raise ReportError(f"line {number}: unexpected, repeated or unknown {name}")
@@ -160,14 +240,9 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
             if value.group(1) in CONTRADICTIONS:
                 continuation = [stated[value.end():]]
                 notes.append((number, value.group(1), continuation))
-        elif FIELD.match(content):
-            raise ReportError(f"line {number}: unsupported Provenance or Evidence format")
-        elif (
-            looks_like_finding(label, structural)
-            or "|" in label and any(looks_like_finding(cell.strip(), True) for cell in label.split("|"))
-        ):
-            raise ReportError(f"line {number}: expected '### F1 [High] <title>'")
-        elif HEADING.match(text):
+        elif FIELD.fullmatch(content):
+            raise ReportError(f"line {number}: unsupported finding field format")
+        elif depth:
             current = continuation = None
         elif OTHER_FIELD.match(label):
             continuation = None
@@ -182,7 +257,7 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
     for number, value, parts in notes:
         if value == "coverage":
             for part in parts:
-                label = LABEL_MARKUP.sub("", MARKDOWN_PREFIX.sub("", part, count=1)).lstrip()
+                label = visible_words(without_prefix(" ".join(part.split()))).lstrip("`")
                 status = COVERAGE_STATUS.match(label)
                 if status and (status[1].lower() == "complete") != (coverage == "complete"):
                     raise ReportError(f"line {number}: Coverage contradicts coverage={coverage}")
