@@ -72,7 +72,7 @@ VALUES = {
     "provenance": re.compile(r"(introduced|worsened|pre-existing)" + NOTE),
     "evidence": re.compile(r"(reproduced|traced|reasoned)" + NOTE),
 }
-CONFIDENCE = re.compile(r"(high|medium|low)" + NOTE, re.IGNORECASE)
+CONFIDENCE = re.compile(r"[*_]*(high|medium|low)[*_]*" + NOTE, re.IGNORECASE)
 # These two values lower the verdict, so their note must not claim otherwise.
 CONTRADICTIONS = {
     "pre-existing": r"\b(?:introduced|worsened|made\s+worse)\b",

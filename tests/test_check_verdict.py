@@ -207,10 +207,11 @@ class CheckVerdictTests(unittest.TestCase):
 
     def test_confidence_values_and_notes_inside_a_finding(self):
         for value in ("high", "MEDIUM", "low"):
-            for label in ("- **Confidence:**", "Confidence:"):
+            for field in ("- **Confidence:** {value}", "Confidence: {value}",
+                          "Confidence: **{value}**", "- **Confidence: {value}**"):
                 for note in ("", " (checked the call site)"):
-                    with self.subTest(value=value, label=label, note=note):
-                        block = finding(1, "High").replace("- **Confidence:** high", f"{label} {value}{note}")
+                    with self.subTest(value=value, field=field, note=note):
+                        block = finding(1, "High").replace("- **Confidence:** high", field.format(value=value) + note)
                         self.check(report(block, last=line("RED", high=1)), RED)
 
     def test_bad_confidence_fields_and_labels_in_the_note_are_rejected(self):
