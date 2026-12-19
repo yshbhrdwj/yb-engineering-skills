@@ -1,0 +1,170 @@
+"""Exit codes of the review verdict checker, run the way a gate runs it."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/check_verdict.py"
+GREEN, YELLOW, RED, INVALID = 0, 1, 2, 3
+
+
+def finding(number, severity, provenance="introduced", evidence="traced (app.py)"):
+    return (f"### F{number} [{severity}] Sample defect\n"
+            f"- **Location:** app.py:{number} @ abc123\n"
+            f"- **Provenance:** {provenance}\n"
+            f"- **Evidence:** {evidence}\n"
+            "- **Confidence:** high\n\n")
+
+
+def line(colour, scope="diff", critical=0, high=0, medium=0, low=0,
+         unconfirmed=0, coverage="complete"):
+    return (f"VERDICT: {colour} | scope={scope} | critical={critical} high={high} "
+            f"medium={medium} low={low} | unconfirmed={unconfirmed} | coverage={coverage}")
+
+
+def report(*findings, last):
+    return "".join(findings) + "- **Coverage:** app.py\n- **Open questions:** none\n\n" + last + "\n"
+
+
+class CheckVerdictTests(unittest.TestCase):
+    def run_script(self, *arguments):
+        return subprocess.run([sys.executable, str(SCRIPT), *arguments],
+                              capture_output=True, text=True)
+
+    def check(self, content, expected):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "report.md"
+            path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+            result = self.run_script(str(path))
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        if expected != INVALID:  # Python itself exits 2 when the script is missing.
+            self.assertTrue(result.stdout.startswith("VERDICT: "), result.stdout)
+        return result
+
+    # Normal
+    def test_one_high_is_red(self):
+        result = self.check(report(finding(1, "High"), last=line("RED", high=1)), RED)
+        self.assertEqual(result.stdout.strip(), line("RED", high=1))
+
+    def test_one_medium_is_yellow(self):
+        self.check(report(finding(1, "Medium"), last=line("YELLOW", medium=1)), YELLOW)
+
+    def test_only_low_is_green(self):
+        self.check(report(finding(1, "Low"), last=line("GREEN", low=1)), GREEN)
+
+    def test_no_findings_is_green(self):
+        self.check(report(last=line("GREEN")), GREEN)
+
+    def test_windows_line_endings_and_a_byte_order_mark_are_accepted(self):
+        content = report(finding(1, "Medium"), last=line("YELLOW", medium=1))
+        self.check(b"\xef\xbb\xbf" + content.replace("\n", "\r\n").encode("utf-8"), YELLOW)
+
+    # Security
+    def test_traced_high_authorization_gap_is_red(self):
+        gap = finding(1, "High", evidence="traced (views.py): no ownership check on invoice")
+        self.check(report(gap, last=line("RED", high=1)), RED)
+
+    # Edge
+    def test_introduced_reasoned_critical_is_yellow(self):
+        block = finding(1, "Critical", evidence="reasoned (unconfirmed)")
+        self.check(report(block, last=line("YELLOW", unconfirmed=1)), YELLOW)
+
+    def test_preexisting_reasoned_critical_in_diff_is_green(self):
+        block = finding(1, "Critical", "pre-existing", "reasoned (unconfirmed)")
+        self.check(report(block, last=line("GREEN")), GREEN)
+
+    def test_preexisting_high_is_green_for_diff_and_red_for_files(self):
+        block = finding(1, "High", "pre-existing")
+        self.check(report(block, last=line("GREEN")), GREEN)
+        self.check(report(block, last=line("RED", scope="files", high=1)), RED)
+
+    def test_worsened_finding_counts_in_a_diff(self):
+        self.check(report(finding(1, "High", "worsened"), last=line("RED", high=1)), RED)
+
+    def test_partial_coverage_with_no_findings_is_yellow(self):
+        self.check(report(last=line("YELLOW", coverage="partial")), YELLOW)
+
+    def test_seven_low_with_five_shown_is_green(self):
+        blocks = [finding(number, "Low") for number in range(1, 6)]
+        self.check(report(*blocks, "Two further Low findings.\n\n", last=line("GREEN", low=7)), GREEN)
+
+    def test_template_inside_a_code_fence_is_not_a_finding(self):
+        skill = (ROOT / "codex/skills/yb-code-reviewer/SKILL.md").read_text(encoding="utf-8")
+        template = skill[skill.index("```markdown"):]
+        template = template[:template.index("\n```", 3) + 4]
+        self.assertIn("### F1 [", template)
+        fenced = template + "\n\n~~~~\n" + finding(9, "Critical") + line("RED", critical=1) + "\n~~~~\n\n"
+        self.check(report(fenced, last=line("GREEN")), GREEN)
+
+    # Failure
+    def assert_invalid(self, *findings, last):
+        self.check(report(*findings, last=last), INVALID)
+
+    def test_no_verdict_line(self):
+        self.assert_invalid(last="Looks fine.")
+
+    def test_two_verdict_lines(self):
+        self.assert_invalid(last=line("GREEN") + "\n\n" + line("GREEN"))
+
+    def test_text_after_the_verdict_line(self):
+        self.assert_invalid(last=line("GREEN") + "\nThanks.")
+
+    def test_verdict_line_must_be_exact(self):
+        for last in ("**" + line("GREEN") + "**", "  " + line("GREEN"), line("GREEN") + " ",
+                     line("green"), line("GREEN", scope="repo"), line("GREEN", coverage="full")):
+            with self.subTest(last=last):
+                self.assert_invalid(last=last)
+
+    def test_wrong_totals(self):
+        self.assert_invalid(finding(1, "High"), last=line("RED", high=2))
+        self.assert_invalid(finding(1, "Medium"), last=line("YELLOW", medium=1, unconfirmed=1))
+        self.assert_invalid(finding(1, "Low"), last=line("GREEN"))
+        self.assert_invalid(last=line("RED", critical=1))
+
+    def test_green_with_a_high_block(self):
+        self.assert_invalid(finding(1, "High"), last=line("GREEN"))
+        self.assert_invalid(finding(1, "High"), last=line("GREEN", high=1))
+
+    def test_unknown_severity(self):
+        for severity in ("Blocker", "high", "Critical|High|Medium|Low"):
+            with self.subTest(severity=severity):
+                self.assert_invalid(finding(1, severity), last=line("GREEN"))
+
+    def test_duplicate_or_skipped_id(self):
+        self.assert_invalid(finding(1, "Low"), finding(1, "Low"), last=line("GREEN", low=2))
+        self.assert_invalid(finding(2, "Low"), last=line("GREEN", low=1))
+
+    def test_empty_file(self):
+        self.check("", INVALID)
+
+    def test_findings_it_cannot_read_are_never_green(self):
+        block = finding(1, "High")
+        for name, broken in {
+            "no id": block.replace("F1 ", ""),
+            "wrong heading level": block.replace("###", "##"),
+            "bold instead of heading": block.replace("### F1 [High] Sample defect", "**F1 [High] Sample**"),
+            "no heading": block.partition("\n")[2],
+            "no evidence": block.replace("- **Evidence:** traced (app.py)\n", ""),
+            "no provenance": block.replace("- **Provenance:** introduced\n", ""),
+            "unfilled provenance": block.replace("introduced", "introduced | worsened | pre-existing"),
+            "unknown evidence": block.replace("traced", "assumed"),
+            "second evidence": block.replace("- **Confidence:**", "- **Evidence:** reasoned\n- **Confidence:**"),
+            "unclosed fence": "```\n" + block,
+        }.items():
+            with self.subTest(name=name):
+                self.assert_invalid(broken, last=line("GREEN"))
+
+    def test_undecodable_missing_and_wrong_arguments_exit_three(self):
+        self.check(b"\xff\xfe\x00bad", INVALID)
+        for arguments in ((), ("missing.md",), ("--help",), ("a", "b"), (str(ROOT),)):
+            with self.subTest(arguments=arguments):
+                self.assertEqual(self.run_script(*arguments).returncode, INVALID)
+
+    def test_a_number_too_long_to_parse_exits_three(self):
+        self.assert_invalid(last=line("GREEN", low="9" * 5000))
+
+
+if __name__ == "__main__":
+    unittest.main()
