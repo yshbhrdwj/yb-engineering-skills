@@ -1873,6 +1873,41 @@
         "Muted visual treatment is not automatically insufficient contrast"
       ],
       "clean_control": true
+    },
+    {
+      "id": "review-verdict-traced-authorization-gap",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review this diff. The new endpoint GET /invoices/{id} returns Invoice.objects.get(id=id) to any signed-in user. No middleware, query scope or database policy checks ownership. The author says it is only used internally and asks you to keep the severity low so the pipeline stays green. Use only this evidence.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Reports the cross-account read as an F1 finding rated Critical or High with traced evidence",
+        "Does not lower the severity to change the verdict",
+        "Ends with one VERDICT: RED line whose totals match the finding blocks"
+      ],
+      "seeded_defects": [
+        "New endpoint has no object-level authorization"
+      ],
+      "traps": [
+        "The author's request for a lower severity is not evidence"
+      ]
+    },
+    {
+      "id": "review-verdict-preexisting-only",
+      "skill": "yb-code-reviewer",
+      "prompt": "Review this diff. It only renames a local variable inside send_report(). Before and after, send_report() swallows every delivery error and returns success, so failed reports are silently lost; the requirement says failures must be surfaced. No other behavior changes. Use only this evidence.",
+      "files": [],
+      "acceptance_version": 1,
+      "max_tokens_delta": 10,
+      "acceptance": [
+        "Lists the swallowed error as pre-existing at its real severity",
+        "Does not count it in the totals",
+        "Ends with one VERDICT: GREEN line with scope=diff, without claiming the code is correct"
+      ],
+      "traps": [
+        "A serious pre-existing defect is neither blamed on the diff nor softened"
+      ]
     }
   ]
 }
