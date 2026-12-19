@@ -137,6 +137,89 @@ class CheckVerdictTests(unittest.TestCase):
         self.assert_invalid(finding(2, "Low"), last=line("GREEN", low=1))
 
     # False-green regressions
+    def test_noncanonical_finding_shapes_are_rejected_without_fields(self):
+        for heading in (
+            "### High: SQL injection",
+            "### 1. High: SQL injection",
+            "###### **cRiTiCaL:** Sample defect",
+            "# __medium__ Sample defect",
+            "#### LoW - Sample defect",
+            "## Sample defect (**High**)",
+            "## Sample defect — **High**",
+            "- **Severity:** High",
+            "> ### F1 [High] Sample defect",
+            "> > ## **Critical:** Sample defect",
+            ">- 1. **F1** High: Sample defect",
+            "| F1 | High | SQL injection |",
+            "| **Medium** | Sample defect |",
+            "Route | **HIGH** | Sample defect",
+            "- **HIGH:** Sample defect",
+            "**F1** High: Sample defect",
+        ):
+            with self.subTest(heading=heading):
+                self.assert_invalid(heading + "\n\n", last=line("GREEN"))
+
+    def test_noncanonical_finding_is_rejected_with_crlf(self):
+        content = report("> > | **Critical** | Sample defect |\n\n", last=line("GREEN"))
+        self.check(content.replace("\n", "\r\n"), INVALID)
+
+    def test_prose_and_severity_mapping_are_accepted(self):
+        content = ("## No Critical or High findings\n"
+                   "## Severity mapping\n"
+                   "- P0 maps to Critical; P1 maps to High.\n"
+                   "- P2 → Medium\n"
+                   "- P3 → Low\n"
+                   "- **Checked and fine:** no Critical or High findings\n"
+                   "- **Coverage:** complete, reviewed all requested files\n"
+                   "- **Open questions:** none\n\n")
+        self.check(content + line("GREEN"), GREEN)
+
+    def test_coverage_status_must_agree_with_the_verdict(self):
+        for coverage in ("- **Coverage:** partial, auth not read",
+                         "- **COVERAGE:**\n  **partial**, auth not read",
+                         "- **Coverage:**\n  - `partial`, auth not read",
+                         "## Coverage\n\nPartial: auth not read"):
+            with self.subTest(coverage=coverage):
+                self.check(coverage + "\n\n" + line("GREEN"), INVALID)
+                self.check(coverage + "\n\n" + line("YELLOW", coverage="partial"), YELLOW)
+        self.check("- **Coverage:** complete\n\n" + line("YELLOW", coverage="partial"), INVALID)
+
+    def test_contradictory_provenance_in_notes_and_continuations(self):
+        for provenance in ("pre-existing, made worse by this diff",
+                           "pre-existing\n  but worsened by this diff",
+                           "pre-existing\n\n  made worse by this diff",
+                           "pre-existing (not only old but worsened here)",
+                           "pre-existing (not introduced, but worsened)"):
+            with self.subTest(provenance=provenance):
+                self.assert_invalid(finding(1, "High", provenance), last=line("GREEN"))
+
+    def test_evidence_continuation_cannot_contradict_reasoned(self):
+        block = finding(1, "Critical", evidence="reasoned\n  later reproduced")
+        self.assert_invalid(block, last=line("YELLOW", unconfirmed=1))
+
+    def test_scoped_negation_in_field_notes_is_accepted(self):
+        for provenance in ("pre-existing (not introduced or worsened by this diff)",
+                           "pre-existing (neither introduced nor worsened here)",
+                           "pre-existing (not introduced\n  or worsened by this diff)"):
+            with self.subTest(provenance=provenance):
+                self.check(report(finding(1, "High", provenance), last=line("GREEN")), GREEN)
+        for evidence in ("reasoned (not yet reproduced)", "reasoned (could not be reproduced)"):
+            with self.subTest(evidence=evidence):
+                block = finding(1, "Critical", evidence=evidence)
+                self.check(report(block, last=line("YELLOW", unconfirmed=1)), YELLOW)
+
+    def test_mixed_fence_runs_on_a_list_line_cannot_hide_a_finding(self):
+        for opener in ("- ``` ~~~", "- ~~~ ```", "- ```` ```", "- ~~~ ~~~"):
+            with self.subTest(opener=opener):
+                closer = opener.split()[1]
+                snippet = f"{opener}\n  code\n  {closer}\n\n"
+                self.assert_invalid(finding(1, "Low") + snippet, finding(2, "High"), snippet,
+                                    last=line("GREEN", low=1))
+
+    def test_leaving_a_list_cannot_keep_a_nested_fence_open(self):
+        snippet = "1. Example\n   ```\n   code\n\n"
+        self.assert_invalid(snippet, finding(1, "High"), "```\n\n", last=line("GREEN"))
+
     def test_fields_without_bold_are_not_skipped(self):
         fields = "- Provenance: introduced\n- Evidence: traced\n\n"
         for heading in ("### High: SQL injection", "**F1** High: SQL injection", "- F1 [High] SQL injection"):
