@@ -29,13 +29,24 @@ FINDING_LIKE = re.compile(
 )
 FINDING = re.compile(r"### F([1-9][0-9]*) \[(%s)\] \S.*" % "|".join(SEVERITIES))
 SECTION_END = re.compile(r"\s*[-*] \*\*(?:Checked and fine|Coverage|Open questions)")
-FIELD = re.compile(r"\s*(?:[-*]\s+)?\*\*(Provenance|Evidence)\s*:?\*\*:?\s*(.*)", re.IGNORECASE)
+# Bold is optional, so a finding written without it is not skipped.
+FIELD = re.compile(
+    r"\s*(?:(?:[-*+]|[0-9]+[.)])\s+)?(?:[*_]{1,3}(?=(?:Provenance|Evidence)\s*[:*_])|(?=(?:Provenance|Evidence)\s*:))"
+    r"(Provenance|Evidence)\s*:?[*_]*\s*:?\s*(.*)", re.IGNORECASE
+)
 # The value may be followed by a note, but not by the template's other choices.
+NOTE = r"(?=$|\s*[(;,:.\u2013\u2014]|\s+-\s)"
 VALUES = {
-    "provenance": re.compile(r"(introduced|worsened|pre-existing)(?=$|\s*[(;,:.])"),
-    "evidence": re.compile(r"(reproduced|traced|reasoned)(?=$|\s*[(;,:.])"),
+    "provenance": re.compile(r"(introduced|worsened|pre-existing)" + NOTE),
+    "evidence": re.compile(r"(reproduced|traced|reasoned)" + NOTE),
+}
+# These two values lower the verdict, so their note must not claim otherwise.
+CONTRADICTIONS = {
+    "pre-existing": re.compile(r"(?<!not )(?<!never )\b(?:introduced|worsened)\b", re.IGNORECASE),
+    "reasoned": re.compile(r"(?<!not )(?<!never )\b(?:reproduced|traced)\b", re.IGNORECASE),
 }
 FENCE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+FENCE_RUN = re.compile(r"`{3,}|~{3,}")
 
 
 class ReportError(ValueError):
@@ -45,14 +56,19 @@ class ReportError(ValueError):
 def outside_fences(lines: list[str]) -> list[str]:
     """Blank fenced code, so a quoted template is not read as a finding."""
     output, fence = [], None
-    for text in lines:
+    for number, text in enumerate(lines, 1):
         if fence is None:
             marker = FENCE.match(text)
+            # A fence opened mid-line or indented further would pair up wrongly.
+            if not marker and len(FENCE_RUN.findall(text)) % 2:
+                raise ReportError(f"line {number}: start a code fence on its own line")
             fence = marker.group(1) if marker else None
             output.append("" if marker else text)
         else:
             if re.fullmatch(r" {0,3}%s{%d,}\s*" % (fence[0], len(fence)), text):
                 fence = None
+            elif re.fullmatch(r"\s{4,}%s{%d,}\s*" % (fence[0], len(fence)), text):
+                raise ReportError(f"line {number}: closing code fence is indented too far")
             output.append("")
     if fence is not None:
         raise ReportError("a code fence is never closed")
@@ -76,9 +92,13 @@ def findings(lines: list[str]) -> list[dict[str, str]]:
             current = None
         elif field := FIELD.match(text):
             name = field.group(1).lower()
-            value = VALUES[name].match(field.group(2).strip())
+            stated = field.group(2).strip()
+            value = VALUES[name].match(stated)
             if current is None or name in current or not value:
                 raise ReportError(f"line {number}: unexpected, repeated or unknown {name}")
+            contradiction = CONTRADICTIONS.get(value.group(1))
+            if contradiction and contradiction.search(stated, value.end()):
+                raise ReportError(f"line {number}: the note contradicts {value.group(1)}")
             current[name] = value.group(1)
     for position, finding in enumerate(found, 1):
         if not VALUES.keys() <= finding.keys():

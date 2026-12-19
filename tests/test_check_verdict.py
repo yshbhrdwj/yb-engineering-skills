@@ -136,6 +136,52 @@ class CheckVerdictTests(unittest.TestCase):
         self.assert_invalid(finding(1, "Low"), finding(1, "Low"), last=line("GREEN", low=2))
         self.assert_invalid(finding(2, "Low"), last=line("GREEN", low=1))
 
+    # False-green regressions
+    def test_fields_without_bold_are_not_skipped(self):
+        fields = "- Provenance: introduced\n- Evidence: traced\n\n"
+        for heading in ("### High: SQL injection", "**F1** High: SQL injection", "- F1 [High] SQL injection"):
+            with self.subTest(heading=heading):
+                self.assert_invalid(f"{heading}\n{fields}", last=line("GREEN"))
+        for styled in ("1. Evidence: traced", "- *Evidence*: traced", "- __Evidence:__ traced"):
+            with self.subTest(styled=styled):
+                self.assert_invalid(styled + "\n", last=line("GREEN"))
+
+    def test_note_contradicting_a_value_that_lowers_the_verdict(self):
+        for provenance in ("pre-existing, but worsened by this diff", "pre-existing (worsened by this diff)",
+                           "pre-existing; partly introduced here"):
+            with self.subTest(provenance=provenance):
+                self.assert_invalid(finding(1, "High", provenance), last=line("GREEN"))
+        self.assert_invalid(finding(1, "High", evidence="reasoned, then reproduced (pytest)"),
+                            last=line("YELLOW", unconfirmed=1))
+
+    def test_note_denying_the_other_choice_is_accepted(self):
+        self.check(report(finding(1, "High", "pre-existing (not worsened)"), last=line("GREEN")), GREEN)
+        self.check(report(finding(1, "High", evidence="reasoned (not reproduced)"),
+                          last=line("YELLOW", unconfirmed=1)), YELLOW)
+
+    def test_fence_opened_mid_line_cannot_hide_a_finding(self):
+        for opener in ("- ```", "- **Fix:** ```py", "> ~~~", "    ```"):
+            fence = "~~~" if "~" in opener else "```"
+            snippet = f"{opener}\n  code\n  {fence}\n\n"
+            with self.subTest(opener=opener):
+                self.assert_invalid(finding(1, "Low") + snippet, finding(2, "High"), snippet,
+                                    last=line("GREEN", low=1))
+
+    def test_deeply_indented_closing_fence_cannot_hide_a_finding(self):
+        snippet = "- **Fix:**\n\n  ```\n  code\n    ```\n\n"
+        later = "```\nmore\n```\n\n"
+        self.assert_invalid(finding(1, "Low") + snippet, finding(2, "High"), later,
+                            last=line("GREEN", low=1))
+
+    def test_snippets_that_are_read_correctly_stay_valid(self):
+        snippet = "  ```py\n      indented()\n  ```\nInline ```code``` is fine.\n\n"
+        self.check(report(finding(1, "Low") + snippet, last=line("GREEN", low=1)), GREEN)
+
+    def test_a_dash_may_introduce_the_note(self):
+        for evidence in ("traced \u2014 a.py:3", "traced - a.py:3", "reproduced \u2013 pytest"):
+            with self.subTest(evidence=evidence):
+                self.check(report(finding(1, "High", evidence=evidence), last=line("RED", high=1)), RED)
+
     def test_empty_file(self):
         self.check("", INVALID)
 
