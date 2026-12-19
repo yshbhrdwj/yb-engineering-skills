@@ -14,6 +14,155 @@ SCRIPT = ROOT / "scripts/check_verdict.py"
 GREEN, YELLOW, RED, INVALID = 0, 1, 2, 3
 
 
+
+REVISION_THREE_REJECT = (
+    '### 🔴 High: SQL injection',
+    '### SQL injection: High',
+    '- SQL injection: High',
+    '### SQL injection, High',
+    '### SQL injection (severity: High)',
+    '- **SQL injection** (High severity)',
+    'SQL injection (High severity)',
+    'Severity: High',
+    '- [ ] High: SQL injection',
+    '### P0: SQL injection',
+    '### Finding 1: High: SQL injection',
+    '<h3>F1 [High] SQL injection</h3>',
+    '<h3>High: SQL injection</h3>',
+    '- [High: SQL injection](app.py#L3)',
+    '- [High](app.py#L3) SQL injection',
+    '- [High] SQL injection',
+    '[F1 High: SQL injection](app.py)',
+    '- `High`: SQL injection',
+    '- `High` SQL injection',
+    '`[High]` SQL injection',
+    '**High** SQL injection',
+    '- **High** SQL injection in app.py',
+    'High SQL injection in app.py',
+    '- High risk: SQL injection',
+    'Severity High',
+    'Severity = High',
+    'Severity: **High**',
+    'Severity — High',
+    '- Risk: High',
+    '- Priority: High',
+    '| SQL injection | High |',
+    '| Severity | High |',
+    '| High | SQL injection | app.py |',
+    '<b>High</b>: SQL injection',
+    '<td>High</td><td>SQL injection</td>',
+    'High - SQL injection',
+    'High – SQL injection',
+    'High | SQL injection',
+    'HIGH-severity SQL injection',
+    'A high-severity SQL injection in app.py',
+    'High-severity: SQL injection',
+    '## SQL injection [High]',
+    '## P1 SQL injection',
+    'SQL injection\n===== High',
+    'High: SQL injection\n===',
+    'Confidence: high; High: SQL injection',
+    'No High findings. High: SQL injection',
+    'Confidence: critical',
+    'Confidence: high',
+    '- High: none, except SQL injection',
+    '- High: 1',
+    'High: 1 SQL injection',
+    '- High findings: SQL injection in app.py',
+    '### Summary: High',
+    '### Findings (1 High)',
+    '1 High finding: SQL injection',
+    'Found one High: SQL injection',
+    'P1 = High SQL injection',
+    'Severity mapping: P1 = High. High: SQL injection',
+    'Severity mapping: SQL injection = High',
+    'Coverage: partially reviewed',
+    'Coverage: not complete, auth not read',
+    '- **Coverage:** Partially — auth not read',
+    'Coverage: incomplete',
+    'Severity:\n- High',
+    '&#72;igh: SQL injection',
+    '1) High. SQL injection',
+    '* HIGH SQL injection',
+    '- ***High***: SQL injection',
+    '- __High__ SQL injection',
+    '- ~~High~~ SQL injection',
+    '- "High": SQL injection',
+    '- “High” SQL injection',
+    '- High/SQL injection',
+    '- High, SQL injection',
+    '- High; SQL injection',
+    '- High → SQL injection',
+    '- High=SQL injection',
+    '- High... SQL injection',
+    '- sev: High',
+    '- Sev High',
+    '- Sev-High SQL injection',
+    '- Severity-High',
+    '- [x] High SQL injection',
+    '- ![High](badge.svg) SQL injection',
+    '- [High][1] SQL injection',
+    '- <span class="x">High</span> SQL injection',
+    '- Critical! SQL injection',
+    '- Medium-High SQL injection',
+    '- High-Critical SQL injection',
+    '- hIgH: SQL injection',
+    '- high: SQL injection',
+    '- high severity SQL injection',
+    '- severity is high',
+    '- rated high: SQL injection',
+    '- P0: SQL injection',
+    '- P1 SQL injection',
+    '- S0 - SQL injection',
+    '- **P0** SQL injection',
+    '| P0 | SQL injection |',
+    'No Critical issues. One High.',
+    'No High issues but Critical ones',
+    'Zero High findings, one Medium finding',
+    'P0 = Critical, SQL injection',
+    'High\xa0severity SQL injection',
+    'H\u200bigh: SQL injection',
+    '<!-- High: SQL injection -->',
+)
+
+REVISION_THREE_ACCEPT = (
+    '- **Open questions**\n- F1: is the route public?',
+    'F1 and F2 were considered and dropped.',
+    '- High-volume paths were checked.',
+    '## High-level summary',
+    'Reads `arr[high]` safely.',
+    'See [Low-level driver](docs/low.md).',
+    '- P0 — Critical',
+    '| P0 | Critical |\n| P1 | High |',
+    'P1 = High',
+    'Severity mapping: P0 = Critical, P1 = High',
+    '- High: none',
+    'Critical: 0',
+    'No Critical, High, or Medium findings.',
+    'No critical/high severity issues found.',
+    '- **Checked and fine:** no Critical or High findings',
+    '### Summary\nNo actionable defects are supported.',
+    '### Checked and fine',
+    '### Open questions',
+    '- **Coverage:** complete; all files read',
+    'Memory use is high, but bounded.',
+    'The risk is low.',
+    'Two further Low findings.',
+    'No Critical or High findings were found.',
+    '- No high-severity issues found.',
+    'No Medium findings.',
+    '- P0 maps to Critical; P1 maps to High.',
+    'The highest risk is the login path.',
+    'Medium-sized files were skipped.',
+    '`Priority.HIGH` is handled.',
+    '- High: none\n- Critical: none\n- Medium: 0',
+    'No findings above Low.',
+    'There are no Critical findings and no High findings.',
+    '| Severity | Count |\n|---|---|\n| Critical | 0 |\n| High | 0 |',
+    '- critical paths were read.',
+)
+
+
 def finding(number, severity, provenance="introduced", evidence="traced (app.py)"):
     return (f"### F{number} [{severity}] Sample defect\n"
             f"- **Location:** app.py:{number} @ abc123\n"
@@ -141,6 +290,50 @@ class CheckVerdictTests(unittest.TestCase):
         self.assert_invalid(finding(2, "Low"), last=line("GREEN", low=1))
 
     # False-green regressions
+    def test_revision_three_supplied_reject_cases(self):
+        for shape in REVISION_THREE_REJECT:
+            with self.subTest(shape=shape):
+                self.assert_invalid(shape + "\n", last=line("GREEN"))
+
+    def test_revision_three_supplied_accept_cases(self):
+        for shape in REVISION_THREE_ACCEPT:
+            with self.subTest(shape=shape):
+                self.check(report(shape + "\n", last=line("GREEN")), GREEN)
+
+    def test_revision_three_rejects_previously_exempt_wording(self):
+        for shape in (
+            "- Critical paths were checked.",
+            "## **Critical paths**",
+            "[Severity: High](https://example.test/guide) is the reference title.",
+        ):
+            with self.subTest(shape=shape):
+                self.assert_invalid(shape + "\n", last=line("GREEN"))
+        self.check(report("- critical paths were checked.\n", last=line("GREEN")), GREEN)
+
+    def test_revision_three_scans_visible_link_and_code_text(self):
+        for shape in ("[High](app.py)Sample defect", "`High`Sample defect", "&lt;High&gt; Sample defect"):
+            with self.subTest(shape=shape):
+                self.assert_invalid(shape + "\n", last=line("GREEN"))
+        self.check(report("[Related file](docs/High(snapshot).md)\n", last=line("GREEN")), GREEN)
+
+    def test_filled_template_accepts_each_severity_and_confidence(self):
+        skill = (ROOT / "codex/skills/yb-code-reviewer/SKILL.md").read_text(encoding="utf-8")
+        template = skill.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        for severity, colour, expected in (
+            ("Critical", "RED", RED), ("High", "RED", RED),
+            ("Medium", "YELLOW", YELLOW), ("Low", "GREEN", GREEN),
+        ):
+            for confidence in ("high", "medium", "low"):
+                with self.subTest(severity=severity, confidence=confidence):
+                    block = (template.replace("Critical|High|Medium|Low", severity)
+                             .replace("<one-line title>", "Sample defect")
+                             .replace("introduced | worsened | pre-existing", "introduced")
+                             .replace("reproduced (command) | traced (files) | reasoned (unconfirmed)",
+                                      "traced (sample.py)")
+                             .replace("Required (criterion) | Guideline | Heuristic", "Required (contract)")
+                             .replace("high | medium | low", confidence))
+                    self.check(report(block + "\n", last=line(colour, **{severity.lower(): 1})), expected)
+
     def test_revision_two_rejects_labels_and_unknown_headings(self):
         shapes = (
             "### 🔴 {severity}: Sample defect",
@@ -181,11 +374,9 @@ class CheckVerdictTests(unittest.TestCase):
             "#### Open questions\n- F1: is the route public?",
             "F1 and F2 were reviewed.",
             "- High-volume routes were sampled.",
-            "- Critical paths were checked.",
             "## High-level summary",
             "The path uses `arr[high]` and ``nums[low]``.",
             "- See [Low-level driver](https://example.test/driver).",
-            "[Severity: High](https://example.test/guide) is the reference title.",
             "- P0 — Critical",
             "High = P1",
             "| P0 | Critical |",
@@ -228,7 +419,6 @@ class CheckVerdictTests(unittest.TestCase):
             with self.subTest(text=text):
                 extra = finding(1, "Low").partition("\n")[2] if text.startswith("### F1") else ""
                 self.assert_invalid(text + "\n" + extra, last=line("GREEN", low=1 if extra else 0))
-        self.check(report("## **Critical paths**\n", last=line("GREEN")), GREEN)
         self.check(report("Scope: High‑volume paths.\n", last=line("GREEN")), GREEN)
 
     def test_partially_reviewed_coverage_is_not_complete(self):

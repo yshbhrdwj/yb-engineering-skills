@@ -8,9 +8,11 @@ Anything this cannot read exits 3, never 0. It checks the arithmetic, not the re
 
 from __future__ import annotations
 
+from html import unescape
 from pathlib import Path
 import re
 import sys
+from unicodedata import category
 
 EXIT_CODES = {"GREEN": 0, "YELLOW": 1, "RED": 2}
 INVALID = 3
@@ -28,26 +30,45 @@ HTML_HEADING = re.compile(r"<h([1-6])\b[^<>]*>", re.IGNORECASE)
 MARKDOWN_PREFIX = re.compile(r"(?:> *|(?:[-+*]|[0-9]+[.)]) +|\[[ xX]\] +)*")
 EMPHASIS = re.compile(r"[*_]+|</?(?:strong|em|b|i)>", re.IGNORECASE)
 EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0E\uFE0F\u200D]+")
-LINK = re.compile(r"\[[^\[\]]*\]\([^()]*\)")
+HTML_TAG = re.compile(r"</?(?:a|span|div|p|strong|em|b|i|u|s|sub|sup|li|ol|ul|thead|tbody|table|tr|br|hr)(?: [^<>]*)?/?>",
+                      re.IGNORECASE)
+TABLE_TAG = re.compile(r"</?t[dh](?: +[^<>]*)?>", re.IGNORECASE)
+LINK = re.compile(r"!?\[([^\[\]]*)\](?:(\()|\[[^\[\]]*\])")
+LINK_DELIMITER = re.compile(r"\\.|[()]")
 FINDING = re.compile(rf"### F([1-9][0-9]*) \[({SEVERITY_NAMES})\] (\S.*)")
-PROJECT_CODE = r"[PS][0-4]"
-FINDING_REFERENCE = re.compile(rf"\b(?:F[0-9]+|{PROJECT_CODE})\b", re.IGNORECASE)
-SEVERITY_WORD = rf"(?<![\w\u2010\u2011-])(?:{SEVERITY_NAMES})(?![\w\u2010\u2011-])"
+PROJECT_CODE = r"\b[PS][0-4]\b"
+FINDING_REFERENCE = re.compile(r"\bF[0-9]+\b", re.IGNORECASE)
+HYPHENS = r"\u2010\u2011-"
+DASHES = rf"\u2013\u2014{HYPHENS}"
+SEVERITY_WORD = rf"(?<![\w{HYPHENS}])(?:{SEVERITY_NAMES})(?![\w{HYPHENS}])"
+SEVERITY_TOKEN = rf"\b(?:{SEVERITY_NAMES})\b"
 SEVERITY = re.compile(SEVERITY_WORD, re.IGNORECASE)
+SERIOUS_NAMES = "|".join(SEVERITIES[:3])
+CAPITAL_NAMES = rf"(?:{SERIOUS_NAMES}|{SERIOUS_NAMES.upper()})"
+CAPITAL_SEVERITY = re.compile(rf"\b{CAPITAL_NAMES}\b(?![{HYPHENS}](?!(?i:{SERIOUS_NAMES})\b)\w)")
+INLINE_SEVERITY = re.compile(rf"(?:\[ *)?{CAPITAL_NAMES}\b")
+PROJECT_MARKER = re.compile(PROJECT_CODE, re.IGNORECASE)
 EMPHASISED_SEVERITY = re.compile(rf"(?:\*+|_+)(?:{SEVERITY_NAMES})(?:\*+|_+)(?= |$)", re.IGNORECASE)
 SEVERITY_LABEL = re.compile(
     rf"{SEVERITY_WORD}(?= *:| severity\b)|(?:[:,\u2013\u2014]|(?<!\w)-) *{SEVERITY_WORD}"
     rf"|\[ *{SEVERITY_WORD} *\]|\( *{SEVERITY_WORD} *\)",
     re.IGNORECASE,
 )
+EXPLICIT_LABEL = re.compile(
+    rf"{SEVERITY_TOKEN}[{HYPHENS}](?:severity|risk|priority|impact)\b"
+    rf"|\b(?:severity|priority)(?: +is +| *[=:{DASHES}] *| +){SEVERITY_TOKEN}"
+    rf"|(?:^|\|) *{SEVERITY_TOKEN}(?: *[:|]| +[{DASHES}]|[{DASHES}](?!\w))",
+    re.IGNORECASE,
+)
+ABSENT_SEVERITY = rf"{SEVERITY_TOKEN}(?:[{HYPHENS}]severity)?"
 ABSENCE = re.compile(
-    rf"\b(?:no|zero|without) {SEVERITY_WORD}"
-    rf"(?:(?: *, *(?:(?:and|or|nor) )?| */ *| (?:and|or|nor) ){SEVERITY_WORD})*"
+    rf"\b(?:no|zero|without) {ABSENT_SEVERITY}"
+    rf"(?:(?: *, *(?:(?:and|or|nor) )?| */ *| (?:and|or|nor) ){ABSENT_SEVERITY})*"
     r"(?: severity)? (?:findings?|issues?|defects?)\b",
     re.IGNORECASE,
 )
-ZERO_COUNT = re.compile(rf"{SEVERITY_WORD} *: *(?:none|0)", re.IGNORECASE)
-MAPPING_SEPARATOR = r" *(?:[=:\u2013\u2014\u2192|]|-) *"
+ZERO_COUNT = re.compile(rf"{SEVERITY_WORD} *[:|] *(?:none|0)", re.IGNORECASE)
+MAPPING_SEPARATOR = rf"(?: *[=:\u2192|{DASHES}] *| maps to )"
 MAPPING = re.compile(
     rf"(?:{PROJECT_CODE}{MAPPING_SEPARATOR}{SEVERITY_WORD}|{SEVERITY_WORD}{MAPPING_SEPARATOR}{PROJECT_CODE})",
     re.IGNORECASE,
@@ -88,23 +109,26 @@ class ReportError(ValueError):
     pass
 
 
-def mask_inline_code(text: str) -> str:
-    """Mask matched runs of equal length, leaving unmatched backticks visible."""
+def mask_inline_code(text: str, *, scan_severity: bool = False) -> str:
+    """Mask matched spans, optionally keeping code that starts with a serious severity."""
     runs = list(BACKTICKS.finditer(text))
     if len(runs) < 2:
         return text
-    next_end, pairs = {}, {}
+    next_run, pairs = {}, {}
     for run in reversed(runs):
         width = run.end() - run.start()
-        if width in next_end:
-            pairs[run.start()] = next_end[width]
-        next_end[width] = run.end()
+        if width in next_run:
+            pairs[run.start()] = next_run[width]
+        next_run[width] = run
 
     parts, end = [], 0
     for run in runs:
         if run.start() >= end and run.start() in pairs:
-            parts.extend((text[end:run.start()], "\x00"))
-            end = pairs[run.start()]
+            closing = pairs[run.start()]
+            code = text[run.end():closing.start()]
+            visible = f" {code} " if scan_severity and INLINE_SEVERITY.match(code.lstrip()) else "\x00"
+            parts.extend((text[end:run.start()], visible))
+            end = closing.end()
     parts.append(text[end:])
     return "".join(parts)
 
@@ -148,25 +172,61 @@ def visible_words(text: str) -> str:
     return " ".join(EMOJI.sub("", EMPHASIS.sub("", text)).split())
 
 
+def decode_visible(text: str) -> str:
+    text = unescape(text)
+    return text if text.isascii() else "".join(char for char in text if category(char) != "Cf")
+
+
+def link_text(text: str) -> str:
+    """Keep Markdown link text and discard destinations, including balanced parentheses."""
+    if "[" not in text:
+        return text
+    opening, closing = [], {}
+    for mark in LINK_DELIMITER.finditer(text):
+        if mark[0] == "(":
+            opening.append(mark.start())
+        elif mark[0] == ")" and opening:
+            closing[opening.pop()] = mark.end()
+
+    parts, end = [], 0
+    for match in LINK.finditer(text):
+        if match.start() < end:
+            continue
+        target_end = closing.get(match.start(2)) if match[2] else match.end()
+        if target_end is not None:
+            parts.extend((text[end:match.start()], " ", match[1], " "))
+            end = target_end
+    parts.append(text[end:])
+    return "".join(parts)
+
+
 def without_prefix(text: str) -> str:
     return text[MARKDOWN_PREFIX.match(text).end():]
 
 
-def has_severity_label(text: str) -> bool:
-    """Check the visible text left after removing the explicitly allowed uses."""
-    masked = LINK.sub("\x00", mask_inline_code(text))
-    text = visible_words(masked)
+def finding_marker(text: str, *, title: bool = False) -> bool:
+    """Scan rendered words after removing the forms that only state counts or mappings."""
+    text = " ".join(text.split())
+    masked = link_text(mask_inline_code(text, scan_severity=True))
+    text = visible_words(HTML_TAG.sub("", TABLE_TAG.sub("|", masked)))
     prefix, separator, mapping = text.partition(":")
-    if separator and prefix.strip().lower() == "severity mapping":
-        text = mapping.lstrip()
-        if all(MAPPING.fullmatch(part.strip()) for part in re.split(r"[,;]", text)):
-            return False
-    if ZERO_COUNT.fullmatch(text) or MAPPING.fullmatch(text.strip("|").strip()):
+    mapping_header = separator and prefix.strip().lower() == "severity mapping"
+    if mapping_header:
+        text = mapping.strip()
+    row = text.strip("|").strip()
+    if not mapping_header and ZERO_COUNT.fullmatch(row):
         return False
+    if all(MAPPING.fullmatch(part.strip().removesuffix(".").rstrip()) for part in re.split(r"[,;]", row)):
+        return False
+    if mapping_header:
+        return True
     text = ABSENCE.sub("\x00", text)
-    return bool(SEVERITY.fullmatch(text) or EMPHASISED_SEVERITY.match(masked) or SEVERITY_LABEL.search(text) or (
-        "|" in text and any(SEVERITY.fullmatch(cell.strip()) for cell in text.split("|"))
-    ))
+    if SEVERITY.fullmatch(text) or EMPHASISED_SEVERITY.match(masked) or SEVERITY_LABEL.search(text):
+        return True
+    if "|" in text and any(SEVERITY.fullmatch(cell.strip()) for cell in text.split("|")):
+        return True
+    # A canonical title retains the earlier extra-label check, but may use ordinary words.
+    return not title and bool(CAPITAL_SEVERITY.search(text) or PROJECT_MARKER.search(text) or EXPLICIT_LABEL.search(text))
 
 
 def note_contradicts(value: str, note: str) -> bool:
@@ -188,7 +248,7 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
             after_blank = True
             continue
 
-        raw = " ".join(text.split())
+        raw = " ".join(decode_visible(text).split())
         content = without_prefix(raw)
         depth = 0
         if heading := HEADING.match(content):
@@ -204,25 +264,25 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
         if heading := FINDING.fullmatch(text.rstrip()):
             if heading.group(1) != str(len(found) + 1):
                 raise ReportError(f"line {number}: expected finding ID F{len(found) + 1}")
-            if has_severity_label(heading[3]):
+            if finding_marker(decode_visible(heading[3]), title=True):
                 raise ReportError(f"line {number}: extra severity label in the finding title")
             current = {"severity": heading.group(2)}
             found.append(current)
             continuation = None
         elif depth >= 3 and (not section or section[2] is not None):
             raise ReportError(f"line {number}: expected a finding heading or a known section name")
-        elif depth and FINDING_REFERENCE.search(visible_words(LINK.sub("\x00", mask_inline_code(content)))):
+        elif depth and FINDING_REFERENCE.search(visible_words(link_text(mask_inline_code(content)))):
             raise ReportError(f"line {number}: finding markers require a valid finding heading")
         elif field and field[1].lower() == "confidence":
             value = CONFIDENCE.match(field[2])
             if current is None or "confidence" in current or not value:
                 raise ReportError(f"line {number}: unexpected, repeated or unknown confidence")
-            if has_severity_label(field[2][value.end():]):
-                raise ReportError(f"line {number}: severity label in the Confidence note")
+            if finding_marker(field[2][value.end():]):
+                raise ReportError(f"line {number}: unexpected severity in the Confidence note. Use lower case for ordinary prose or reword")
             current["confidence"] = value[1]
             continuation = None
-        elif has_severity_label(content):
-            raise ReportError(f"line {number}: severity label outside a finding heading")
+        elif finding_marker(content):
+            raise ReportError(f"line {number}: unexpected severity or project code. Use lower case for ordinary prose or reword")
         elif section:
             current = None
             continuation = None
@@ -249,7 +309,7 @@ def findings(lines: list[str], coverage: str) -> list[dict[str, str]]:
         elif continuation is not None:
             # A Coverage heading can introduce a paragraph separated by a blank line.
             if not after_blank or text[0].isspace() or notes[-1][1] == "coverage":
-                continuation.append(text.strip())
+                continuation.append(raw)
             else:
                 continuation = None
         after_blank = False
