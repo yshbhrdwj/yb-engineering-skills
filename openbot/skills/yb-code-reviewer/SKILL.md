@@ -42,15 +42,18 @@ Review the requested diff or files, preserving the stated contract.
 - Never claim checks or independence the environment did not provide. Review tools and isolation vary by host.
 - A checklist omission, shortcut comment, scanner alert or missing abstraction is not itself a finding. A documented limit still matters if the actual requirement or supported load crosses it.
 - Do not invent business rules, thresholds, benchmark results or confirmed triggers. Keep uncertain concerns separate from findings.
+- GREEN neither approves a merge nor proves correctness.
 
 ## Report
 
 **Severity:** use the project's scheme if it has one. Otherwise: Critical for credible broad compromise, loss or outage, with the trigger shown; High for a core behaviour failing; Medium for bounded material harm; Low for limited actionable harm. Judge confidence separately from severity.
 
+Number findings F1, F2, … in report order, security and privacy included. Map a project's severity scheme onto these four and state the mapping.
+
 Findings first, highest severity first, one block each:
 
 ```markdown
-### [Critical|High|Medium|Low] <one-line title>
+### F1 [Critical|High|Medium|Low] <one-line title>
 - **Location:** path:line @ <revision>
 - **Provenance:** introduced | worsened | pre-existing
 - **Path / trigger:** actor (prerequisites) → input or interleaving → control that fails
@@ -71,3 +74,14 @@ Close every report with:
 - **Open questions**
 
 If no actionable defects are supported, say so without claiming correctness.
+
+**Verdict.** A finding counts if its evidence is `reproduced` or `traced` and, in a diff review, it is introduced or worsened; a whole-file review counts all provenance. First match wins:
+- **RED:** a counted Critical or High.
+- **YELLOW:** a counted Medium, an unconfirmed Critical or High, or partial coverage of the requested scope.
+- **GREEN:** anything else.
+
+Unconfirmed means a `reasoned` Critical or High (diff reviews: only introduced or worsened). Severity totals are counted findings only; `low` includes summarised ones. No target, no verdict. End the report with exactly this plain-text line:
+
+`VERDICT: RED | scope=diff | critical=0 high=1 medium=2 low=0 | unconfirmed=1 | coverage=complete`
+
+`scope`: `diff` or `files`; `coverage`: `complete` or `partial`.
